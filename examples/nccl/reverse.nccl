@@ -1,0 +1,42 @@
+// Reads standard input until end of file and writes it back reversed,
+// using a heap buffer that doubles when full. Returns the byte count.
+//
+//   echo "hello" | ncclc --run examples/nccl/reverse.nccl
+long copy(long* from, long* to, long n) {
+  long i = 0;
+  while (i < n) {
+    *(to + i) = *(from + i);
+    i = i + 1;
+  }
+  return n;
+}
+
+long wain(long a, long b) {
+  long* buf = NULL;
+  long* bigger = NULL;
+  long cap = 4;
+  long n = 0;
+  long c = 0;
+
+  buf = new long[cap];
+  c = getchar();
+  while (c != 0 - 1) {
+    if (n == cap) {
+      bigger = new long[cap * 2];
+      n = copy(buf, bigger, n);
+      delete [] buf;
+      buf = bigger;
+      cap = cap * 2;
+    } else {}
+    *(buf + n) = c;
+    n = n + 1;
+    c = getchar();
+  }
+
+  while (n > 0) {
+    n = n - 1;
+    putchar(*(buf + n));
+  }
+  delete [] buf;
+  return cap;
+}

@@ -1,0 +1,22 @@
+// Prints the Collatz sequence starting at n and returns its length.
+// Exercises recursion, arithmetic, and println.
+//
+//   ncclc --run examples/nccl/collatz.nccl 27
+long steps(long n) {
+  long r = 1;
+  println(n);
+  if (n == 1) {
+    r = 1;
+  } else {
+    if (n % 2 == 0) {
+      r = 1 + steps(n / 2);
+    } else {
+      r = 1 + steps(3 * n + 1);
+    }
+  }
+  return r;
+}
+
+long wain(long n, long unused) {
+  return steps(n);
+}

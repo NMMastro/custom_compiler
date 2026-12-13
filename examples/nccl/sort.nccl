@@ -1,0 +1,48 @@
+// Insertion-sorts the input array in place, prints it, and returns the sum.
+// NCCL has no break statement, so the inner loop uses a `done` flag.
+//
+//   ncclc --run examples/nccl/sort.nccl -a 5 3 9 1 7
+long printArray(long* a, long n) {
+  long i = 0;
+  while (i < n) {
+    println(*(a + i));
+    i = i + 1;
+  }
+  return n;
+}
+
+long wain(long* a, long n) {
+  long i = 1;
+  long j = 0;
+  long key = 0;
+  long done = 0;
+  long sum = 0;
+
+  while (i < n) {
+    key = *(a + i);
+    j = i - 1;
+    done = 0;
+    while (done == 0) {
+      if (j < 0) {
+        done = 1;
+      } else {
+        if (*(a + j) > key) {
+          *(a + j + 1) = *(a + j);
+          j = j - 1;
+        } else {
+          done = 1;
+        }
+      }
+    }
+    *(a + j + 1) = key;
+    i = i + 1;
+  }
+
+  i = printArray(a, n);
+  i = 0;
+  while (i < n) {
+    sum = sum + *(a + i);
+    i = i + 1;
+  }
+  return sum;
+}
