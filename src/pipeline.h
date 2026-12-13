@@ -29,12 +29,14 @@
 
 namespace pipeline {
 
+// The stages, numbered as in the table above and the src/stages/ folders.
 enum class Stage { Scan = 1, Parse, TypeCheck, CodeGen, Assemble, Link, Run };
 
 // Lowercase name of a stage: "scan", "parse", "typecheck", "codegen",
 // "assemble", "link", "run".
 std::string_view stageName(Stage stage);
 
+// What to run, and what to run it with.
 struct Options {
     // The last stage to run. Later stages are skipped, so a program that fails
     // to parse can still be scanned.
@@ -78,6 +80,7 @@ struct Result {
     std::optional<Stage> failedStage;     // set if a stage rejected the program
     std::string error;                    // "<stage>: <detail>", as the tools print it
 
+    // True unless some stage rejected the program.
     bool ok() const { return !failedStage.has_value(); }
 };
 

@@ -1,4 +1,7 @@
-// type_checker.cc - see type_checker.h.
+// type_checker.cc - stage 3: checks a parse tree's names and types, and
+// records each expression's type on its node.
+//
+// See type_checker.h for the rules being enforced.
 #include "stages/3_typecheck/type_checker.h"
 
 #include <map>
@@ -14,9 +17,11 @@ namespace {
 using common::CompileError;
 using common::Node;
 
+// The only two types in NCCL.
 const std::string kLong = "long";
 const std::string kPtr = "long*";
 
+// Every check that fails ends here.
 [[noreturn]] void fail(const std::string& message) {
     throw CompileError("type checker", message);
 }
@@ -26,6 +31,7 @@ struct Scope {
     std::string procedure;
     std::map<std::string, std::string> variables;
 
+    // The type of a declared variable; fails if it was never declared.
     const std::string& lookup(const std::string& name) const {
         auto it = variables.find(name);
         if (it == variables.end()) fail("variable '" + name + "' used before declaration in " + procedure);
@@ -38,10 +44,14 @@ std::string dclType(const Node& dcl) {
     return dcl.child(0).rhs.size() == 2 ? kPtr : kLong;
 }
 
+// The variable name a dcl node declares.
 const std::string& dclName(const Node& dcl) { return dcl.child(1).lexeme; }
 
+// Walks the tree once, top to bottom. The only state kept between procedures
+// is the signature of each procedure seen so far.
 class TypeChecker {
 public:
+    // procedures → procedure procedures | main
     void checkProcedures(Node& node) {
         if (node.rule() == "procedures main") {
             checkMain(node.child(0));
@@ -54,9 +64,11 @@ public:
 private:
     // ---- declarations --------------------------------------------------------
 
+    // Adds one variable to the scope, and types its ID leaf.
     void declare(Node& dcl, Scope& scope) {
         const std::string& name = dclName(dcl);
         if (scope.variables.count(name)) fail("variable '" + name + "' declared twice in " + scope.procedure);
+
         scope.variables[name] = dclType(dcl);
         dcl.child(1).type = dclType(dcl);
     }
@@ -64,6 +76,7 @@ private:
     // params → ε | paramlist;  paramlist → dcl | dcl COMMA paramlist
     void declareParams(Node& params, Scope& scope, std::vector<std::string>& signature) {
         if (params.rhs.empty()) return;
+
         Node* list = &params.child(0);
         while (true) {
             declare(list->child(0), scope);
@@ -77,6 +90,7 @@ private:
     void checkDcls(Node& dcls, Scope& scope) {
         if (dcls.rhs.empty()) return;
         checkDcls(dcls.child(0), scope);
+
         Node& dcl = dcls.child(1);
         std::string initType = typeOf(dcls.child(3), scope);
         if (dclType(dcl) != initType) {
@@ -87,8 +101,10 @@ private:
 
     // ---- procedures ------------------------------------------------------------
 
+    // main → LONG WAIN LPAREN dcl COMMA dcl RPAREN LBRACE dcls statements RETURN expr SEMI RBRACE
     void checkMain(Node& main) {
         Scope scope{"wain", {}};
+
         Node& first = main.child(3);
         Node& second = main.child(5);
         declare(first, scope);
@@ -100,6 +116,7 @@ private:
         if (typeOf(main.child(11), scope) != kLong) fail("wain must return long");
     }
 
+    // procedure → LONG ID LPAREN params RPAREN LBRACE dcls statements RETURN expr SEMI RBRACE
     void checkProcedure(Node& procedure) {
         const std::string& name = procedure.child(1).lexeme;
         if (procedures_.count(name)) fail("procedure '" + name + "' declared twice");
@@ -116,31 +133,40 @@ private:
 
     // ---- statements ------------------------------------------------------------
 
+    // statements → ε | statements statement
     void checkStatements(Node& statements, Scope& scope) {
         if (statements.rhs.empty()) return;
         checkStatements(statements.child(0), scope);
         checkStatement(statements.child(1), scope);
     }
 
+    // One branch per statement form in the grammar.
     void checkStatement(Node& statement, Scope& scope) {
         const std::string rule = statement.rule();
+
         if (rule == "statement lvalue BECOMES expr SEMI") {
             std::string lhs = typeOf(statement.child(0), scope);
             std::string rhs = typeOf(statement.child(2), scope);
             if (lhs != rhs) fail("cannot assign " + rhs + " to " + lhs);
+
         } else if (rule == "statement IF LPAREN test RPAREN LBRACE statements RBRACE ELSE LBRACE statements RBRACE") {
             checkTest(statement.child(2), scope);
             checkStatements(statement.child(5), scope);
             checkStatements(statement.child(9), scope);
+
         } else if (rule == "statement WHILE LPAREN test RPAREN LBRACE statements RBRACE") {
             checkTest(statement.child(2), scope);
             checkStatements(statement.child(5), scope);
+
         } else if (rule == "statement PRINTLN LPAREN expr RPAREN SEMI") {
             if (typeOf(statement.child(2), scope) != kLong) fail("println requires a long");
+
         } else if (rule == "statement PUTCHAR LPAREN expr RPAREN SEMI") {
             if (typeOf(statement.child(2), scope) != kLong) fail("putchar requires a long");
+
         } else if (rule == "statement DELETE LBRACK RBRACK expr SEMI") {
             if (typeOf(statement.child(3), scope) != kPtr) fail("delete [] requires a long*");
+
         } else {
             fail("unknown statement form: " + rule);
         }
@@ -161,6 +187,8 @@ private:
         return node.type;
     }
 
+    // The typing rule for each expression form. Children are typed first
+    // (through typeOf), so the whole subtree ends up annotated.
     std::string computeType(Node& node, Scope& scope) {
         const std::string rule = node.rule();
         const std::string& sym = node.symbol;
@@ -226,8 +254,10 @@ private:
         if (rule == "factor ID LPAREN RPAREN" || rule == "factor ID LPAREN arglist RPAREN") {
             const std::string& name = node.child(0).lexeme;
             if (scope.variables.count(name)) fail("'" + name + "' is a variable in " + scope.procedure + ", not a procedure");
+
             auto callee = procedures_.find(name);
             if (callee == procedures_.end()) fail("procedure '" + name + "' called before its declaration");
+
             std::vector<std::string> args;
             if (node.rhs.size() == 4) collectArgs(node.child(2), scope, args);
             if (args != callee->second) {
@@ -246,6 +276,7 @@ private:
         if (arglist.rhs.size() == 3) collectArgs(arglist.child(2), scope, types);
     }
 
+    // Formats a list of types for an error message, e.g. "(long, long*)".
     static std::string join(const std::vector<std::string>& types) {
         std::string s = "(";
         for (size_t i = 0; i < types.size(); ++i) s += (i ? ", " : "") + types[i];
@@ -257,6 +288,7 @@ private:
 
 }  // namespace
 
+// Stage 3 entry point.
 void typeCheck(Node& root) {
     if (root.symbol != "procedures") fail("expected a 'procedures' tree, found '" + root.symbol + "'");
     TypeChecker().checkProcedures(root);

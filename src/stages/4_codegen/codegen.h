@@ -28,7 +28,7 @@
 
 namespace nccl {
 
-// Generates assembly for a type-checked "procedures" tree.
+// Stage 4: generates assembly for a type-checked "procedures" tree.
 std::string generate(const common::Node& root);
 
 }  // namespace nccl

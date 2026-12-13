@@ -3,6 +3,8 @@
 # one negative program per semantic rule in the NCCL specification, and the
 # positive edge cases the specification calls out.
 cd "$(dirname "$0")" && source ../lib.sh
+
+# typed FILE - prints FILE's type-annotated parse tree.
 typed() { "$NCCL" compile --emit=typed "$@"; }
 
 typed "$GOLDEN/parse/println.nccl" > "$TMP/a7.typed"

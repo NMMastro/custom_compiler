@@ -1,4 +1,6 @@
-// lexer.cc - see lexer.h.
+// lexer.cc - stage 1: NCCL source text → tokens.
+//
+// See lexer.h for what the scanner accepts and rejects.
 #include "stages/1_scan/lexer.h"
 
 #include <map>
@@ -19,11 +21,13 @@ const std::map<std::string, std::string> kKeywords = {
     {"return", "RETURN"},   {"NULL", "NULL"},     {"new", "NEW"},         {"delete", "DELETE"},
 };
 
+// The whitespace characters that may separate tokens.
 bool isSpace(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 
 // Classifies a lexeme the DFA accepted in `state`.
 std::string kindFor(const std::string& state, const std::string& text) {
     if (state == "zero") return "NUM";
+
     if (state == "ID") {
         auto keyword = kKeywords.find(text);
         if (keyword != kKeywords.end()) return keyword->second;
@@ -31,6 +35,7 @@ std::string kindFor(const std::string& state, const std::string& text) {
     return state;
 }
 
+// Throws if a NUM's digits do not fit in a signed 64-bit integer.
 void checkNumRange(const std::string& text) {
     try {
         std::stoll(text);
@@ -41,11 +46,13 @@ void checkNumRange(const std::string& text) {
 
 }  // namespace
 
+// Skips whitespace and comments, and munches everything else into tokens.
 std::vector<common::Token> scan(std::string_view source) {
     static const common::Dfa dfa = common::Dfa::parse(kNcclDfa);
 
     std::vector<common::Token> tokens;
     size_t pos = 0;
+
     while (pos < source.size()) {
         if (isSpace(source[pos])) {
             ++pos;

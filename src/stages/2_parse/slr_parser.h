@@ -32,11 +32,13 @@
 
 namespace nccl {
 
+// One grammar production, "lhs → rhs".
 struct Rule {
     std::string lhs;
     std::vector<std::string> rhs;  // empty for ε
 };
 
+// A grammar plus its SLR(1) automaton, ready to drive parse().
 struct ParseTables {
     std::vector<Rule> rules;
     std::map<std::pair<int, std::string>, int> transitions;  // (state, symbol) → state

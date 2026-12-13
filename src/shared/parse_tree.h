@@ -36,7 +36,8 @@ struct Node {
     std::string type;                            // "", "long", or "long*"
     std::vector<std::unique_ptr<Node>> children; // one per rhs symbol
 
-    bool isLeaf() const;  // a token, as opposed to a rule (even an ε rule)
+    // True for a token, false for a rule (even an ε rule with no children).
+    bool isLeaf() const;
 
     // The rule as written in the grammar, e.g. "expr expr PLUS term" or
     // "dcls .EMPTY"; for a leaf, "KIND lexeme". This is what the stages match on.

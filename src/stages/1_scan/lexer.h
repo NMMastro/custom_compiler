@@ -19,7 +19,8 @@
 
 namespace nccl {
 
-// Throws CompileError (stage "scanner") on lexically invalid input.
+// Stage 1: tokenizes a whole NCCL program. Throws CompileError (stage
+// "scanner") on lexically invalid input.
 std::vector<common::Token> scan(std::string_view source);
 
 }  // namespace nccl

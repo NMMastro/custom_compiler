@@ -62,6 +62,7 @@ constexpr const char* kUsage =
     "  nccl disasm [--armcom] [file]\n"
     "options: --runtime=DIR (where print.com and alloc.com live)\n";
 
+// Prints the usage text; returns the exit status for bad usage.
 int usage() {
     std::cerr << kUsage;
     return 2;
@@ -75,6 +76,7 @@ struct Args {
     std::vector<std::string> flags;
     std::vector<std::string> positional;
 
+    // Sorts argv[first..] into flags and positional arguments.
     Args(int argc, char** argv, int first) {
         for (int i = first; i < argc; ++i) {
             std::string arg = argv[i];
@@ -82,6 +84,7 @@ struct Args {
         }
     }
 
+    // True if the exact flag (e.g. "--strip") was given.
     bool has(const std::string& flag) const {
         for (const std::string& f : flags) if (f == flag) return true;
         return false;
@@ -125,20 +128,24 @@ struct Args {
 // Reads a whole file, or stdin when path is "-".
 std::string readAll(const std::string& path) {
     if (path == "-") return std::string(std::istreambuf_iterator<char>(std::cin), {});
+
     std::ifstream file(path, std::ios::binary);
     if (!file) throw CompileError("cli", "cannot open '" + path + "'");
     return std::string(std::istreambuf_iterator<char>(file), {});
 }
 
+// readAll, as bytes, for binary files.
 std::vector<uint8_t> readBytes(const std::string& path) {
     std::string text = readAll(path);
     return std::vector<uint8_t>(text.begin(), text.end());
 }
 
+// Writes raw bytes (machine code, ARMCOM) to a stream.
 void writeBytes(std::ostream& out, const std::vector<uint8_t>& bytes) {
     out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 }
 
+// A command-line number: decimal, or hex with a 0x prefix.
 int64_t parseValue(const std::string& text) {
     try {
         size_t used = 0;
@@ -150,6 +157,7 @@ int64_t parseValue(const std::string& text) {
     }
 }
 
+// Prints "ERROR: <error>" and returns the exit status for a failure.
 int reportError(const std::string& error) {
     std::cerr << "ERROR: " << error << '\n';
     return 1;
@@ -164,10 +172,12 @@ int runBuffered(const std::function<void(std::ostream&)>& body, const std::strin
     } catch (const CompileError& e) {
         return reportError(e.what());
     }
+
     if (path.empty()) {
         std::cout << buffer.str();
         return 0;
     }
+
     std::ofstream file(path, std::ios::binary);
     if (!file || !(file << buffer.str())) return reportError("cli: cannot write '" + path + "'");
     return 0;
@@ -182,6 +192,7 @@ std::vector<arm64::ObjectFile> loadRuntime(const Args& args, const char* argv0) 
         size_t slash = self.find_last_of('/');
         dir = (slash == std::string::npos ? "." : self.substr(0, slash)) + "/../runtime";
     }
+
     std::vector<arm64::ObjectFile> libraries;
     for (const char* lib : {"print.com", "alloc.com"}) {
         libraries.push_back(arm64::fromArmcom(readBytes(dir + "/" + lib)));
@@ -191,6 +202,7 @@ std::vector<arm64::ObjectFile> loadRuntime(const Args& args, const char* argv0) 
 
 // ---- nccl compile ------------------------------------------------------------------
 
+// Runs the pipeline up to the stage --emit names, then prints that stage's output.
 int compileCommand(Args args, const char* argv0) {
     std::string outputPath = args.takeOutputPath();
     std::string emit = args.value("--emit");
@@ -232,6 +244,8 @@ int compileCommand(Args args, const char* argv0) {
 
 // ---- nccl run ------------------------------------------------------------------------
 
+// Runs all seven stages, streaming the program's input and output through the
+// terminal. Exits 1 if the program crashed.
 int runCommand(Args args, const char* argv0) {
     bool arrayMode = args.takeArrayFlag();
     if (args.positional.empty()) return usage();
@@ -261,6 +275,8 @@ int runCommand(Args args, const char* argv0) {
 
 // ---- nccl asm ------------------------------------------------------------------------
 
+// Assembles hand-written assembly: raw machine code by default, or an ARMCOM
+// object, the token list, or the label table.
 int asmCommand(const Args& args) {
     return runBuffered([&](std::ostream& out) {
         std::vector<common::Token> tokens = arm64::tokenizeAssembly(readAll(args.inputPath()));
@@ -268,6 +284,7 @@ int asmCommand(const Args& args) {
             common::writeTokens(out, tokens);
             return;
         }
+
         arm64::SymbolTable symbols;
         arm64::ObjectFile object = arm64::assemble(tokens, &symbols);
         if (args.has("--symbols")) {
@@ -278,10 +295,12 @@ int asmCommand(const Args& args) {
 }
 
 // ---- nccl link -----------------------------------------------------------------------
-// Code is laid out in argument order; put alloc.com last.
 
+// Links ARMCOM files in argument order (put alloc.com last). Writes ARMCOM, or
+// with --strip raw machine code, which requires every import to be resolved.
 int linkCommand(const Args& args) {
     if (args.positional.empty()) return usage();
+
     return runBuffered([&](std::ostream& out) {
         std::vector<arm64::ObjectFile> objects;
         for (const std::string& path : args.positional) {
@@ -289,11 +308,13 @@ int linkCommand(const Args& args) {
             if (!arm64::isArmcom(bytes)) throw CompileError("link", "'" + path + "' is not an ARMCOM file");
             objects.push_back(arm64::fromArmcom(bytes));
         }
+
         arm64::ObjectFile linked = arm64::link(objects);
         if (args.has("--symbols")) {
             for (const auto& s : linked.exports) std::cerr << s.name << ' ' << s.offset << '\n';
             for (const auto& s : linked.imports) std::cerr << s.name << " (unresolved, used at " << s.offset << ")\n";
         }
+
         if (args.has("--strip")) {
             arm64::requireFullyLinked(linked);
             writeBytes(out, linked.code);
@@ -304,8 +325,9 @@ int linkCommand(const Args& args) {
 }
 
 // ---- nccl emu ------------------------------------------------------------------------
-// The register dump is printed even after a crash, so the crash can be diagnosed.
 
+// Runs a raw machine-code file. The register dump is printed even after a
+// crash, so the crash can be diagnosed.
 int emuCommand(Args args) {
     bool arrayMode = args.takeArrayFlag();
     if (args.positional.empty()) return usage();
@@ -314,6 +336,7 @@ int emuCommand(Args args) {
     int status = 0;
     try {
         emulator.load(readBytes(args.positional[0]));
+
         std::vector<int64_t> values;
         for (size_t i = 1; i < args.positional.size(); ++i) values.push_back(parseValue(args.positional[i]));
         if (arrayMode) {
@@ -322,6 +345,7 @@ int emuCommand(Args args) {
             if (values.size() > 2) throw CompileError("cli", "at most two register values (x0, x1)");
             for (size_t i = 0; i < values.size(); ++i) emulator.setReg(static_cast<int>(i), static_cast<uint64_t>(values[i]));
         }
+
         emulator.run(args.has("--trace") ? &std::cerr : nullptr);
     } catch (const CompileError& e) {
         std::cout.flush();
@@ -339,10 +363,10 @@ int emuCommand(Args args) {
 }
 
 // ---- nccl disasm ---------------------------------------------------------------------
+
 // One 4-byte word per line. Words that decode to no instruction are shown as
 // data; since .8byte words look like pairs of instructions, this is a
-// best-effort view.
-
+// best-effort view. With --armcom the footer records are listed too.
 int disasmCommand(const Args& args) {
     return runBuffered([&](std::ostream& out) {
         std::vector<uint8_t> bytes = readBytes(args.inputPath());
@@ -356,6 +380,7 @@ int disasmCommand(const Args& args) {
         for (size_t offset = 0; offset + 4 <= object.code.size(); offset += 4) {
             uint32_t word = 0;
             for (int i = 0; i < 4; ++i) word |= static_cast<uint32_t>(object.code[offset + i]) << (8 * i);
+
             out << std::setw(6) << std::setfill(' ') << offset << ": "
                 << std::hex << std::setw(8) << std::setfill('0') << word << std::dec << "  ";
             if (auto instr = arm64::decode(word)) {
@@ -376,6 +401,7 @@ int disasmCommand(const Args& args) {
 
 }  // namespace
 
+// Dispatches on the command name (argv[1]).
 int main(int argc, char** argv) {
     if (argc < 2) return usage();
     std::string command = argv[1];

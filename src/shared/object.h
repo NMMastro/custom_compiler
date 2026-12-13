@@ -21,11 +21,13 @@
 
 namespace arm64 {
 
+// A named symbol at a position in the code.
 struct SymbolRef {
     std::string name;
     uint64_t offset;  // for imports: where the address is needed; for exports: the label's address
 };
 
+// Machine code plus what a linker needs to move and connect it (see above).
 struct ObjectFile {
     std::vector<uint8_t> code;
     std::vector<uint64_t> relocations;

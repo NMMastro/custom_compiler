@@ -18,14 +18,16 @@
 //                parameter and every return expression are long
 //
 // Each violation throws CompileError (stage "type checker") naming the rule
-// that failed. On success the tree can be written as a .typed file.
+// that failed. On success every expression node carries its type, and the
+// tree can be printed as a .typed file (nccl compile --emit=typed).
 #pragma once
 
 #include "shared/parse_tree.h"
 
 namespace nccl {
 
-// Annotates `root` (a "procedures" tree from the parser) in place.
+// Stage 3: checks `root` (a "procedures" tree from the parser) and annotates
+// it with types in place.
 void typeCheck(common::Node& root);
 
 }  // namespace nccl

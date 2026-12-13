@@ -1,4 +1,6 @@
-// parse_tree.cc - see parse_tree.h.
+// parse_tree.cc - parse tree nodes and the .tree / .typed text formats.
+//
+// See parse_tree.h for the format.
 #include "shared/parse_tree.h"
 
 #include <istream>
@@ -23,9 +25,12 @@ void splitType(std::string& line, std::string& type) {
     }
 }
 
+// Reads one node and, recursively, the subtree under it. The file is in
+// preorder, so a rule line is followed directly by its children's lines.
 std::unique_ptr<Node> readNode(std::istream& in) {
     std::string line;
     if (!std::getline(in, line)) throw CompileError("parse tree", "unexpected end of input");
+
     auto node = std::make_unique<Node>();
     splitType(line, node->type);
 
@@ -48,30 +53,37 @@ std::unique_ptr<Node> readNode(std::istream& in) {
 
 }  // namespace
 
+// Token kinds start with an uppercase letter, nonterminals with a lowercase one.
 bool Node::isLeaf() const { return !isNonterminal(symbol); }
 
+// "lhs rhs..." for a rule ("lhs .EMPTY" if the rule is ε), "KIND lexeme" for a leaf.
 std::string Node::rule() const {
     if (isLeaf()) return symbol + " " + lexeme;
+
     std::string text = symbol;
     if (rhs.empty()) return text + " .EMPTY";
     for (const std::string& s : rhs) text += " " + s;
     return text;
 }
 
+// Only the first character matters: grammar nonterminals are all lowercase.
 bool isNonterminal(const std::string& symbol) {
     return !symbol.empty() && symbol[0] >= 'a' && symbol[0] <= 'z';
 }
 
+// Reads the whole tree, unwrapping a "start BOF procedures EOF" root if present.
 std::unique_ptr<Node> readTree(std::istream& in) {
     std::unique_ptr<Node> root = readNode(in);
     if (root->symbol == "start" && root->children.size() == 3) return std::move(root->children[1]);
     return root;
 }
 
+// One line per node, parent before children (the mirror image of readNode).
 void writeTree(std::ostream& out, const Node& node, bool withTypes) {
     out << node.rule();
     if (withTypes && !node.type.empty()) out << " : " << node.type;
     out << '\n';
+
     for (const auto& child : node.children) writeTree(out, *child, withTypes);
 }
 

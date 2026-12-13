@@ -1,4 +1,7 @@
-// codegen.cc - see codegen.h.
+// codegen.cc - stage 4: typed parse tree → ARM64 assembly text.
+//
+// See codegen.h for the register conventions, and docs/CODEGEN.md for the
+// stack frame layout.
 #include "stages/4_codegen/codegen.h"
 
 #include <map>
@@ -29,11 +32,19 @@ const char* const kLink = "x30";
 // Accumulates assembly text with light formatting and generates unique labels.
 class Emitter {
 public:
+    // Lines written as-is, with no indent (.import, ...).
     void directive(const std::string& text) { out_ << text << '\n'; }
+
+    // "name:" on its own line.
     void label(const std::string& name) { out_ << name << ":\n"; }
+
+    // An indented "//" comment line.
     void comment(const std::string& text) { out_ << "    // " << text << '\n'; }
+
+    // An empty line between procedures.
     void blank() { out_ << '\n'; }
 
+    // One indented instruction, with an optional comment after it.
     void instr(const std::string& text, const std::string& note = "") {
         out_ << "    " << text;
         if (!note.empty()) out_ << "    // " << note;
@@ -47,17 +58,22 @@ public:
         instr(".8byte " + value);
     }
 
+    // Pushes a register onto the stack (the stack grows down by 8 bytes).
     void push(const std::string& reg) {
         instr("stur " + reg + ", [sp, -8]");
         instr("sub sp, sp, " + std::string(kEight));
     }
+
+    // Pops the top of the stack into a register.
     void pop(const std::string& reg) {
         instr("add sp, sp, " + std::string(kEight));
         instr("ldur " + reg + ", [sp, -8]");
     }
 
+    // A label no other call has returned, e.g. "else3".
     std::string newLabel(const std::string& prefix) { return prefix + std::to_string(counter_++); }
 
+    // Everything emitted so far.
     std::string str() const { return out_.str(); }
 
 private:
@@ -71,13 +87,20 @@ struct Variable {
     int offset;
 };
 
+// The variables of the procedure being generated, by name.
 using Frame = std::map<std::string, Variable>;
 
+// A dcl node is "dcl type ID"; its type node is "type LONG" or "type LONG STAR".
 std::string dclType(const Node& dcl) { return dcl.child(0).rhs.size() == 2 ? "long*" : "long"; }
+
+// The variable name a dcl node declares.
 const std::string& dclName(const Node& dcl) { return dcl.child(1).lexeme; }
 
+// Generates one whole program. Each gen* method writes the code for one kind
+// of node, recursing into its children.
 class CodeGenerator {
 public:
+    // Imports, then wain, then every other procedure.
     std::string run(const Node& procedures) {
         emit_.directive(".import print");
         emit_.directive(".import init");
@@ -92,6 +115,7 @@ public:
             others.push_back(&node->child(0));
             node = &node->child(1);
         }
+
         genMain(node->child(0));
         for (const Node* procedure : others) genProcedure(*procedure);
         return emit_.str();
@@ -170,6 +194,7 @@ private:
         genStatements(procedure.child(7), frame);
         emit_.comment("return expression");
         genExpr(procedure.child(9), frame);
+
         for (int i = 0; i < locals; ++i) emit_.instr("add sp, sp, " + std::string(kEight));
         emit_.instr("br x30");
         emit_.blank();
@@ -179,6 +204,7 @@ private:
     static std::vector<const Node*> collectParams(const Node& params) {
         std::vector<const Node*> out;
         if (params.rhs.empty()) return out;
+
         const Node* list = &params.child(0);
         while (true) {
             out.push_back(&list->child(0));
@@ -195,6 +221,7 @@ private:
     void genDcls(const Node& dcls, Frame& frame, int& locals) {
         if (dcls.rhs.empty()) return;
         genDcls(dcls.child(0), frame, locals);
+
         const Node& dcl = dcls.child(1);
         const Node& init = dcls.child(3);
         ++locals;
@@ -211,14 +238,17 @@ private:
 
     // ---- statements ------------------------------------------------------------------
 
+    // statements → ε | statements statement
     void genStatements(const Node& statements, const Frame& frame) {
         if (statements.rhs.empty()) return;
         genStatements(statements.child(0), frame);
         genStatement(statements.child(1), frame);
     }
 
+    // One branch per statement form in the grammar.
     void genStatement(const Node& statement, const Frame& frame) {
         const std::string rule = statement.rule();
+
         if (rule == "statement lvalue BECOMES expr SEMI") {
             emit_.comment("assignment");
             genLvalueAddress(statement.child(0), frame);
@@ -226,6 +256,7 @@ private:
             genExpr(statement.child(2), frame);
             emit_.pop(kScratch);
             emit_.instr("stur x0, [x1, 0]");
+
         } else if (rule == "statement IF LPAREN test RPAREN LBRACE statements RBRACE ELSE LBRACE statements RBRACE") {
             std::string elseLabel = emit_.newLabel("else");
             std::string endLabel = emit_.newLabel("endif");
@@ -236,6 +267,7 @@ private:
             emit_.label(elseLabel);
             genStatements(statement.child(9), frame);
             emit_.label(endLabel);
+
         } else if (rule == "statement WHILE LPAREN test RPAREN LBRACE statements RBRACE") {
             std::string topLabel = emit_.newLabel("loop");
             std::string endLabel = emit_.newLabel("endloop");
@@ -245,16 +277,19 @@ private:
             genStatements(statement.child(5), frame);
             emit_.instr("b " + topLabel);
             emit_.label(endLabel);
+
         } else if (rule == "statement PRINTLN LPAREN expr RPAREN SEMI") {
             emit_.comment("println");
             genExpr(statement.child(2), frame);
             emit_.push(kLink);
             emit_.instr("blr " + std::string(kPrint));
             emit_.pop(kLink);
+
         } else if (rule == "statement PUTCHAR LPAREN expr RPAREN SEMI") {
             emit_.comment("putchar");
             genExpr(statement.child(2), frame);
             emit_.instr("stur x0, [x12, 0]");
+
         } else if (rule == "statement DELETE LBRACK RBRACK expr SEMI") {
             std::string skipLabel = emit_.newLabel("skipdelete");
             emit_.comment("delete [] (no-op for NULL)");
@@ -266,6 +301,7 @@ private:
             emit_.instr("blr x1");
             emit_.pop(kLink);
             emit_.label(skipLabel);
+
         } else {
             throw CompileError("code generator", "unknown statement form: " + rule);
         }
@@ -281,6 +317,7 @@ private:
         emit_.pop(kScratch);
         emit_.instr("cmp x1, x0");
 
+        // Each condition is the opposite of the test, since we branch when it fails.
         const std::string& op = test.rhs[1];
         std::string cond;
         if (op == "EQ") cond = "ne";
@@ -297,6 +334,7 @@ private:
     // Leaves the address of an lvalue in x0.
     void genLvalueAddress(const Node& lvalue, const Frame& frame) {
         const std::string rule = lvalue.rule();
+
         if (rule == "lvalue ID") {
             int offset = frame.at(lvalue.child(0).lexeme).offset;
             emit_.loadConstant(kScratch, std::to_string(offset), "&" + lvalue.child(0).lexeme);
@@ -314,6 +352,7 @@ private:
             genTerm(expr.child(0), frame);
             return;
         }
+
         const std::string& lhsType = expr.child(0).type;
         const std::string& rhsType = expr.child(2).type;
         genExpr(expr.child(0), frame);
@@ -339,6 +378,7 @@ private:
             genFactor(term.child(0), frame);
             return;
         }
+
         genTerm(term.child(0), frame);
         emit_.push(kResult);
         genFactor(term.child(2), frame);
@@ -356,24 +396,33 @@ private:
         }
     }
 
+    // One branch per factor form in the grammar; each leaves its value in x0.
     void genFactor(const Node& factor, const Frame& frame) {
         const std::string rule = factor.rule();
+
         if (rule == "factor NUM") {
             emit_.loadConstant(kResult, factor.child(0).lexeme);
+
         } else if (rule == "factor NULL") {
             emit_.instr("add x0, x6, xzr", "NULL");
+
         } else if (rule == "factor ID") {
             const std::string& name = factor.child(0).lexeme;
             emit_.instr("ldur x0, [x29, " + std::to_string(frame.at(name).offset) + "]", name);
+
         } else if (rule == "factor LPAREN expr RPAREN") {
             genExpr(factor.child(1), frame);
+
         } else if (rule == "factor STAR factor") {
             genFactor(factor.child(1), frame);
             emit_.instr("ldur x0, [x0, 0]", "dereference");
+
         } else if (rule == "factor AMP lvalue") {
             genLvalueAddress(factor.child(1), frame);
+
         } else if (rule == "factor GETCHAR LPAREN RPAREN") {
             emit_.instr("ldur x0, [x11, 0]", "getchar");
+
         } else if (rule == "factor NEW LONG LBRACK expr RBRACK") {
             std::string okLabel = emit_.newLabel("newok");
             emit_.comment("new long[...]: the library returns 0 on failure, NCCL wants NULL");
@@ -386,10 +435,13 @@ private:
             emit_.instr("b.ne " + okLabel);
             emit_.instr("add x0, x6, xzr");
             emit_.label(okLabel);
+
         } else if (rule == "factor ID LPAREN RPAREN") {
             genCall(factor.child(0).lexeme, nullptr, frame);
+
         } else if (rule == "factor ID LPAREN arglist RPAREN") {
             genCall(factor.child(0).lexeme, &factor.child(2), frame);
+
         } else {
             throw CompileError("code generator", "unknown factor form: " + rule);
         }
@@ -401,14 +453,17 @@ private:
         emit_.comment("call " + name);
         emit_.push(kFrame);
         emit_.push(kLink);
+
         int argCount = 0;
         for (const Node* list = arglist; list != nullptr; list = list->rhs.size() == 3 ? &list->child(2) : nullptr) {
             genExpr(list->child(0), frame);
             emit_.push(kResult);
             ++argCount;
         }
+
         emit_.loadConstant(kCallTemp, "F" + name);
         emit_.instr("blr " + std::string(kCallTemp));
+
         for (int i = 0; i < argCount; ++i) emit_.instr("add sp, sp, " + std::string(kEight));
         emit_.pop(kLink);
         emit_.pop(kFrame);
@@ -419,6 +474,7 @@ private:
 
 }  // namespace
 
+// Stage 4 entry point.
 std::string generate(const Node& root) {
     if (root.symbol != "procedures") throw CompileError("code generator", "expected a 'procedures' tree");
     return CodeGenerator().run(root);

@@ -59,7 +59,8 @@ private:
     // States are interned to small integers; -1 means "no transition".
     static constexpr int kNoState = -1;
 
-    int stateId(const std::string& name);  // creates the state if unseen
+    // The number for a state name, creating the state if it is new.
+    int stateId(const std::string& name);
 
     std::vector<std::string> names_;
     std::vector<bool> accepting_;

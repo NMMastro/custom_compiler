@@ -4,15 +4,20 @@
 cd "$(dirname "$0")/.." || exit 1
 NCCL=bin/nccl
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+
+# banner TITLE - a section heading in the transcript.
 banner() { echo; echo "### $*"; }
 
-banner "NCCL programs (nccl run)"
-show() {  # show DESCRIPTION CMD...
+# show DESCRIPTION CMD... - prints the command, runs it, and prints the x0 it
+# returned (read from the register dump on stderr).
+show() {
     local desc="$1"; shift
     echo; echo "\$ $*    # $desc"
     "$@" 2> "$tmp/dump"
     echo "→ returned $(grep -E '^x0:' "$tmp/dump" | awk '{print $2}')"
 }
+
+banner "NCCL programs (nccl run)"
 show "most frequent element, ties broken by |value| then sign" $NCCL run examples/nccl/practice.nccl -a 4 4 4 2 2 2 -3 -3 -3
 show "print 9172063 in base 29"                       $NCCL run examples/nccl/radix.nccl 9172063 29
 show "primes up to 50 (sieve on the heap)"           $NCCL run examples/nccl/sieve.nccl 50

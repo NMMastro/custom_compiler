@@ -1,4 +1,7 @@
-// armcom.cc - see armcom.h.
+// armcom.cc - reading and writing ARMCOM object files.
+//
+// See armcom.h for the byte layout, and for why every address in the file is
+// shifted by the 20-byte header.
 #include "shared/armcom.h"
 
 #include <string>
@@ -11,14 +14,18 @@ namespace {
 
 using common::CompileError;
 
+// The first word of each footer record says what kind of record it is.
 constexpr uint64_t kRel = 0x01;
 constexpr uint64_t kEsr = 0x11;
 constexpr uint64_t kEsd = 0x12;
 
+// Appends one 8-byte little-endian word.
 void putWord(std::vector<uint8_t>& out, uint64_t value) {
     for (int i = 0; i < 8; ++i) out.push_back(static_cast<uint8_t>(value >> (8 * i)));
 }
 
+// Appends an ESR or ESD record: kind, file address, name length, then one
+// word per character of the name.
 void putSymbolRecord(std::vector<uint8_t>& out, uint64_t kind, const SymbolRef& ref) {
     putWord(out, kind);
     putWord(out, ref.offset + kArmcomHeaderSize);
@@ -29,22 +36,27 @@ void putSymbolRecord(std::vector<uint8_t>& out, uint64_t kind, const SymbolRef& 
 // Adds `delta` to the 8-byte word at `offset` in `code`.
 void shiftWord(std::vector<uint8_t>& code, uint64_t offset, int64_t delta) {
     if (offset + 8 > code.size()) throw CompileError("armcom", "relocation points outside the code");
+
     uint64_t value = 0;
     for (int i = 0; i < 8; ++i) value |= static_cast<uint64_t>(code[offset + i]) << (8 * i);
     value += static_cast<uint64_t>(delta);
     for (int i = 0; i < 8; ++i) code[offset + i] = static_cast<uint8_t>(value >> (8 * i));
 }
 
-// A bounds-checked reader over the footer.
+// A bounds-checked reader over the header or footer, one 8-byte word at a time.
 class Reader {
 public:
+    // Reads bytes[pos, end).
     Reader(const std::vector<uint8_t>& bytes, uint64_t pos, uint64_t end)
         : bytes_(bytes), pos_(pos), end_(end) {}
 
+    // True once every word has been read.
     bool done() const { return pos_ >= end_; }
 
+    // The next little-endian word. Throws if the range ends mid-word.
     uint64_t word() {
         if (pos_ + 8 > end_) throw CompileError("armcom", "truncated footer record");
+
         uint64_t value = 0;
         for (int i = 0; i < 8; ++i) value |= static_cast<uint64_t>(bytes_[pos_ + i]) << (8 * i);
         pos_ += 8;
@@ -58,6 +70,7 @@ public:
         return address - kArmcomHeaderSize;
     }
 
+    // The rest of an ESR or ESD record: address, length, characters.
     SymbolRef symbol() {
         SymbolRef ref;
         ref.offset = codeOffset();
@@ -74,6 +87,8 @@ private:
 
 }  // namespace
 
+// Builds the footer first (it changes relocated words in the code copy), then
+// writes header, code, footer.
 std::vector<uint8_t> toArmcom(const ObjectFile& object) {
     // Relocated words switch from code offsets to file offsets (see armcom.h).
     std::vector<uint8_t> code = object.code;
@@ -89,6 +104,7 @@ std::vector<uint8_t> toArmcom(const ObjectFile& object) {
     uint64_t endCode = kArmcomHeaderSize + code.size();
     std::vector<uint8_t> out;
     out.reserve(endCode + footer.size());
+
     for (int i = 0; i < 4; ++i) out.push_back(static_cast<uint8_t>(kArmcomCookie >> (8 * i)));
     putWord(out, endCode + footer.size());
     putWord(out, endCode);
@@ -97,15 +113,20 @@ std::vector<uint8_t> toArmcom(const ObjectFile& object) {
     return out;
 }
 
+// Checks only the 4-byte cookie; fromArmcom() validates the rest.
 bool isArmcom(const std::vector<uint8_t>& bytes) {
     if (bytes.size() < kArmcomHeaderSize) return false;
+
     uint32_t cookie = 0;
     for (int i = 0; i < 4; ++i) cookie |= static_cast<uint32_t>(bytes[i]) << (8 * i);
     return cookie == kArmcomCookie;
 }
 
+// Validates the header, copies the code, then replays the footer records,
+// shifting relocated words back from file offsets to code offsets.
 ObjectFile fromArmcom(const std::vector<uint8_t>& bytes) {
     if (!isArmcom(bytes)) throw CompileError("armcom", "not an ARMCOM file (bad cookie)");
+
     Reader header(bytes, 4, kArmcomHeaderSize);
     uint64_t endModule = header.word();
     uint64_t endCode = header.word();

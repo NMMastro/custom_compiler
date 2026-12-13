@@ -3,6 +3,8 @@
 # every grammar rule (checked for rule coverage), and syntax errors at exact
 # token positions.
 cd "$(dirname "$0")" && source ../lib.sh
+
+# parse FILE - prints FILE's parse tree.
 parse() { "$NCCL" compile --emit=tree "$@"; }
 
 # The minimal reference is a token stream; joining its lexemes gives source

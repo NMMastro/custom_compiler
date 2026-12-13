@@ -4,7 +4,11 @@
 # and running the result, error handling, and the relocating loader.
 cd "$(dirname "$0")" && source ../lib.sh
 RUNTIME="$ROOT/runtime"
+
+# reg NAME - the value of a register from the dump on stderr, e.g. "x5".
 reg() { grep -E "(^|\s)$1:" "$TMP/dump" | sed -E "s/.*$1:[[:space:]]+(0x[0-9a-f]+).*/\1/"; }
+
+# run ARGS... - runs the emulator; stdout goes to $TMP/out, the dump to $TMP/dump.
 run() { "$NCCL" emu "$@" > "$TMP/out" 2> "$TMP/dump"; }
 
 # --- ARMCOM writer vs. the reference assembler -------------------------------------------

@@ -18,7 +18,10 @@ FAIL=0
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+# pass NAME - records a passing check.
 pass() { PASS=$((PASS + 1)); echo "  ok   $1"; }
+
+# fail NAME [DETAIL] - records a failing check, with DETAIL indented below it.
 fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; [ -n "$2" ] && sed 's/^/       /' <<< "$2"; }
 
 # check_bytes NAME EXPECTED_FILE ACTUAL_FILE - byte-for-byte comparison.
@@ -54,6 +57,7 @@ check_error() {
     fi
 }
 
+# finish - prints the suite summary; the exit status is 0 only if nothing failed.
 finish() {
     echo "  $SUITE: $PASS passed, $FAIL failed"
     [ $FAIL -eq 0 ]

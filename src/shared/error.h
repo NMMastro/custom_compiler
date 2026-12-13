@@ -1,8 +1,9 @@
 // error.h - the single error type used by every stage of the toolchain.
 //
 // Any stage (lexer, parser, type checker, assembler, linker, emulator...) reports
-// a fatal problem by throwing CompileError. Nothing below main() catches it;
-// each tool's main() prints "ERROR: <stage>: <message>" to stderr and exits 1.
+// a fatal problem by throwing CompileError. The stages never catch it
+// themselves: pipeline::compile() records it in its Result, and main() prints
+// it as "ERROR: <stage>: <message>" and exits 1.
 #pragma once
 
 #include <stdexcept>
@@ -13,6 +14,7 @@ namespace common {
 
 class CompileError : public std::runtime_error {
 public:
+    // what() is "<stage>: <message>", the form every error is printed in.
     CompileError(std::string stage, std::string message)
         : std::runtime_error(stage + ": " + message),
           stage_(std::move(stage)),
@@ -29,4 +31,4 @@ private:
     std::string message_;
 };
 
-}
+}  // namespace common

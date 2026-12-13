@@ -1,3 +1,4 @@
+// token.cc - reading and writing the "KIND lexeme" token format (see token.h).
 #include "shared/token.h"
 
 #include <istream>
@@ -6,9 +7,12 @@
 
 namespace common {
 
+// One token per non-blank line: the first field is the kind, the second (if
+// any) the lexeme.
 std::vector<Token> readTokens(std::istream& in) {
     std::vector<Token> tokens;
     std::string line;
+
     while (std::getline(in, line)) {
         std::istringstream fields(line);
         Token token;
@@ -19,6 +23,7 @@ std::vector<Token> readTokens(std::istream& in) {
     return tokens;
 }
 
+// Tokens with an empty lexeme (NEWLINE) print as just their kind.
 void writeTokens(std::ostream& out, const std::vector<Token>& tokens) {
     for (const Token& token : tokens) {
         out << token.kind;
@@ -27,4 +32,4 @@ void writeTokens(std::ostream& out, const std::vector<Token>& tokens) {
     }
 }
 
-}
+}  // namespace common

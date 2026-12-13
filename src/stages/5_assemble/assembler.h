@@ -41,7 +41,7 @@ using SymbolTable = std::vector<std::pair<std::string, uint64_t>>;
 // given, it receives the label table.
 ObjectFile assemble(const std::vector<common::Token>& tokens, SymbolTable* symbols = nullptr);
 
-// Convenience: tokenize and assemble source text.
+// Stage 5: tokenizes and assembles source text.
 ObjectFile assemble(std::string_view source, SymbolTable* symbols = nullptr);
 
 }  // namespace arm64

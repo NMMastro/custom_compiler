@@ -1,4 +1,6 @@
-// asm_lexer.cc - see asm_lexer.h.
+// asm_lexer.cc - assembly source text → tokens, for the assembler.
+//
+// See asm_lexer.h for the token kinds.
 #include "stages/5_assemble/asm_lexer.h"
 
 #include <map>
@@ -22,6 +24,7 @@ const std::map<std::string, std::string> kStateToKind = {
     {"xzr", "ZREG"},
 };
 
+// The token kind for a lexeme the DFA accepted in `state`.
 std::string kindFor(const std::string& state) {
     auto it = kStateToKind.find(state);
     return it == kStateToKind.end() ? state : it->second;
@@ -29,11 +32,14 @@ std::string kindFor(const std::string& state) {
 
 }  // namespace
 
+// Like the NCCL scanner, except that a newline is a token rather than
+// whitespace.
 std::vector<common::Token> tokenizeAssembly(std::string_view source) {
     static const common::Dfa dfa = common::Dfa::parse(kAsmDfa);
 
     std::vector<common::Token> tokens;
     size_t pos = 0;
+
     while (pos < source.size()) {
         char c = source[pos];
         if (c == '\n') {

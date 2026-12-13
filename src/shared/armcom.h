@@ -33,8 +33,8 @@
 
 namespace arm64 {
 
-constexpr uint64_t kArmcomHeaderSize = 20;
-constexpr uint32_t kArmcomCookie = 0x14000005;
+constexpr uint64_t kArmcomHeaderSize = 20;       // cookie + endModule + endCode
+constexpr uint32_t kArmcomCookie = 0x14000005;   // the instruction "b 20"
 
 // Serializes an ObjectFile into ARMCOM bytes.
 std::vector<uint8_t> toArmcom(const ObjectFile& object);

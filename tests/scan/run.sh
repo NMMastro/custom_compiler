@@ -2,6 +2,8 @@
 # NCCL scanner suite: reference output from the reference scanner, a token-kind
 # coverage file, and lexical error cases.
 cd "$(dirname "$0")" && source ../lib.sh
+
+# scan FILE - prints FILE's tokens ("-" reads stdin).
 scan() { "$NCCL" compile --emit=tokens "$@"; }
 
 scan "$GOLDEN/scan/bigtest.nccl" > "$TMP/bigtest.tokens"

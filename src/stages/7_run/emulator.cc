@@ -1,4 +1,6 @@
-// emulator.cc - see emulator.h.
+// emulator.cc - stage 7: runs ARM64 machine code, one instruction at a time.
+//
+// See emulator.h for the machine model (memory size, startup registers, I/O).
 #include "stages/7_run/emulator.h"
 
 #include <iomanip>
@@ -14,64 +16,79 @@ namespace {
 
 using common::CompileError;
 
+// Formats a value as "0x..." for messages and the register dump.
 std::string hex(uint64_t value) {
     std::ostringstream s;
     s << "0x" << std::hex << value;
     return s.str();
 }
 
+// Every fatal condition ends here; the caller reports it as a crash.
 [[noreturn]] void crash(const std::string& message) {
     throw CompileError("emulator", message);
 }
 
 }  // namespace
 
+// Sets the startup registers described in emulator.h; sp starts at kStackTop.
 Emulator::Emulator(std::istream& in, std::ostream& out)
     : in_(in), out_(out), memory_(kMemorySize, 0) {
     x_[29] = kStackTop;
     x_[30] = kReturnAddress;
 }
 
+// Copies the program in and points pc at its first instruction.
 void Emulator::load(const std::vector<uint8_t>& program, uint64_t address) {
     if (address + program.size() > kMemorySize) crash("program does not fit in memory");
+
     std::copy(program.begin(), program.end(), memory_.begin() + static_cast<std::ptrdiff_t>(address));
     programEnd_ = address + program.size();
     pc_ = address;
 }
 
+// Places the "-a" array and passes it to wain in x0 and x1.
 void Emulator::placeArray(const std::vector<int64_t>& values) {
     // Exactly at the end of the program (halfword aligned, not necessarily
     // word aligned): the runtime's init assumes the heap starts at
     // programEnd + 8 * length, so any padding here would overlap the heap.
     uint64_t base = programEnd_;
     for (size_t i = 0; i < values.size(); ++i) writeWord(base + 8 * i, static_cast<uint64_t>(values[i]));
+
     x_[0] = base;
     x_[1] = values.size();
 }
 
 // ---- memory ----------------------------------------------------------------
 
+// Loads and stores must be 4-byte aligned and inside memory.
 void Emulator::checkDataAddress(uint64_t address) const {
     if (address % 4 != 0) crash("unaligned memory access at " + hex(address));
     if (address + 8 > kMemorySize) crash("memory access out of range at " + hex(address));
 }
 
+// The 8-byte little-endian word at `address`.
 uint64_t Emulator::readWord(uint64_t address) const {
     checkDataAddress(address);
+
     uint64_t value = 0;
     for (int i = 0; i < 8; ++i) value |= static_cast<uint64_t>(memory_[address + i]) << (8 * i);
     return value;
 }
 
+// Stores an 8-byte little-endian word at `address`.
 void Emulator::writeWord(uint64_t address, uint64_t value) {
     checkDataAddress(address);
+
     for (int i = 0; i < 8; ++i) memory_[address + i] = static_cast<uint8_t>(value >> (8 * i));
 }
 
 // ---- registers -------------------------------------------------------------
 
+// Register 31 means sp in the d and n slots, and xzr (always 0) in the m slot.
 uint64_t Emulator::readSlotDN(uint32_t index) const { return index == kRegSpecial ? sp_ : x_[index]; }
 uint64_t Emulator::readSlotM(uint32_t index) const { return index == kRegSpecial ? 0 : x_[index]; }
+
+// Writes a destination register; 31 means sp.
 void Emulator::writeSlotD(uint32_t index, uint64_t value) {
     if (index == kRegSpecial) sp_ = value; else x_[index] = value;
 }
@@ -85,6 +102,7 @@ void Emulator::compare(uint64_t lhs, uint64_t rhs) {
     flagV_ = (((lhs ^ rhs) & (lhs ^ result)) >> 63) != 0;  // signed overflow
 }
 
+// Whether b.cond branches, given the flags set by the last cmp.
 bool Emulator::conditionHolds(uint32_t cond) const {
     switch (cond) {
         case 0b0000: return flagZ_;                        // eq
@@ -103,29 +121,35 @@ bool Emulator::conditionHolds(uint32_t cond) const {
 
 // ---- execution -------------------------------------------------------------
 
+// The program ends by returning to the address x30 held at startup.
 void Emulator::run(std::ostream* trace) {
     while (pc_ != kReturnAddress) step(trace);
 }
 
+// Fetch, decode and execute one instruction.
 void Emulator::step(std::ostream* trace) {
     if (pc_ % 4 != 0) crash("pc is not halfword aligned: " + hex(pc_));
     if (pc_ + 4 > kMemorySize) crash("pc out of range: " + hex(pc_));
 
+    // Fetch and decode.
     uint32_t word = 0;
     for (int i = 0; i < 4; ++i) word |= static_cast<uint32_t>(memory_[pc_ + i]) << (8 * i);
     std::optional<Instr> decoded = decode(word);
     if (!decoded) crash("invalid instruction " + hex(word) + " at pc " + hex(pc_));
+
     const Instr& instr = *decoded;
     if (trace) *trace << hex(pc_) << ": " << toAssembly(instr) << '\n';
 
     uint64_t nextPc = pc_ + 4;
     ++instructionCount_;
 
+    // Execute.
     switch (instr.spec->form) {
         case Form::Rrr: {
             uint64_t n = readSlotDN(instr.n), m = readSlotM(instr.m);
             std::string_view op = instr.spec->mnemonic;
             uint64_t result;
+
             if (op == "add") result = n + m;
             else if (op == "sub") result = n - m;
             else if (op == "mul") result = n * m;
@@ -143,19 +167,24 @@ void Emulator::step(std::ostream* trace) {
             } else {  // udiv
                 result = m == 0 ? 0 : n / m;
             }
+
             writeSlotD(instr.d, result);
             break;
         }
+
         case Form::Cmp:
             compare(readSlotDN(instr.n), readSlotM(instr.m));
             break;
+
         case Form::RBranch:
             // Read the target before writing the link register: "blr x30" is
             // legal and must branch to the old x30.
             nextPc = readSlotDN(instr.n);
             if (instr.spec->mnemonic == "blr") x_[30] = pc_ + 4;
             break;
+
         case Form::Mem: {
+            // The stdin and stdout addresses are I/O, not memory.
             uint64_t address = readSlotDN(instr.n) + static_cast<uint64_t>(instr.imm);
             if (instr.spec->mnemonic == "ldur") {
                 uint64_t value;
@@ -176,30 +205,38 @@ void Emulator::step(std::ostream* trace) {
             }
             break;
         }
+
         case Form::PcLoad:
             writeSlotD(instr.d, readWord(pc_ + static_cast<uint64_t>(instr.imm)));
             break;
+
         case Form::Branch:
             nextPc = pc_ + static_cast<uint64_t>(instr.imm);
             break;
+
         case Form::CondBranch:
             if (conditionHolds(instr.cond)) nextPc = pc_ + static_cast<uint64_t>(instr.imm);
             break;
     }
+
     pc_ = nextPc;
 }
 
 // ---- register dump ---------------------------------------------------------
 
+// Two columns of registers, then pc with the instruction it points at, then
+// the flags (uppercase = set).
 void Emulator::dumpRegisters(std::ostream& out) const {
     auto name = [](int i) {
         std::string s = "x" + std::to_string(i) + ":";
         return s + (i < 10 ? "  " : " ");
     };
+
     for (int i = 0; i < 15; ++i) {
         out << name(i) << hex(x_[i]) << "\t\t" << name(i + 16) << hex(x_[i + 16]) << '\n';
     }
     out << name(15) << hex(x_[15]) << "\t\t" << "sp:  " << hex(sp_) << '\n';
+
     out << "pc:  " << hex(pc_) << "\t\t" << "instr: ";
     if (pc_ == kReturnAddress) {
         out << "hlt";
@@ -211,6 +248,7 @@ void Emulator::dumpRegisters(std::ostream& out) const {
         out << "?";
     }
     out << '\n';
+
     out << "flags: " << (flagV_ ? 'V' : 'v') << (flagC_ ? 'C' : 'c') << (flagZ_ ? 'Z' : 'z')
         << (flagN_ ? 'N' : 'n') << '\n';
 }

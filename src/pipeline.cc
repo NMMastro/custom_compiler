@@ -1,4 +1,7 @@
-// pipeline.cc - see pipeline.h.
+// pipeline.cc - runs the seven stages in order, handing each one's output to
+// the next.
+//
+// See pipeline.h for the Options and Result types.
 #include "pipeline.h"
 
 #include <sstream>
@@ -25,6 +28,7 @@ bool finish(Result& result, Stage stage, const Options& options) {
 // Stage 7. A crash is a property of the program, not a compile error, so it is
 // recorded in RunResult rather than failing the pipeline.
 RunResult runProgram(const arm64::ObjectFile& program, const Options& options) {
+    // No input stream means empty stdin; no output stream means capture it.
     std::istringstream noInput;
     std::ostringstream capturedOutput;
     std::istream& in = options.input ? *options.input : noInput;
@@ -60,6 +64,7 @@ RunResult runProgram(const arm64::ObjectFile& program, const Options& options) {
 
 }  // namespace
 
+// The lowercase name used in the --emit flag and on the website.
 std::string_view stageName(Stage stage) {
     switch (stage) {
         case Stage::Scan:      return "scan";
@@ -73,9 +78,12 @@ std::string_view stageName(Stage stage) {
     return "unknown";
 }
 
+// `current` always names the stage being run, so a CompileError from any of
+// them is recorded against the right stage.
 Result compile(std::string_view source, const Options& options) {
     Result result;
     Stage current = Stage::Scan;
+
     try {
         current = Stage::Scan;
         result.tokens = nccl::scan(source);
@@ -107,6 +115,7 @@ Result compile(std::string_view source, const Options& options) {
         current = Stage::Run;
         result.run = runProgram(result.program, options);
         finish(result, current, options);
+
     } catch (const common::CompileError& e) {
         result.failedStage = current;
         result.error = e.what();

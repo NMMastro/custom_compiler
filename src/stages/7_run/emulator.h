@@ -33,6 +33,7 @@
 
 namespace arm64 {
 
+// One machine: memory, registers and flags. Load a program, then run() it.
 class Emulator {
 public:
     static constexpr uint64_t kMemorySize = 0x1000000;       // 16 MiB
@@ -51,6 +52,7 @@ public:
     // and sets x0 to that address and x1 to the count.
     void placeArray(const std::vector<int64_t>& values);
 
+    // Register access: x0..x30, plus read-only sp and pc.
     uint64_t reg(int index) const { return x_[index]; }   // 0..30
     void setReg(int index, uint64_t value) { x_[index] = value; }
     uint64_t sp() const { return sp_; }
@@ -66,16 +68,24 @@ public:
     // Prints the register dump in the reference emulator's format.
     void dumpRegisters(std::ostream& out) const;
 
+    // 8-byte memory access. Throws on an unaligned or out-of-range address.
     uint64_t readWord(uint64_t address) const;
     void writeWord(uint64_t address, uint64_t value);
 
 private:
+    // Executes the instruction at pc and advances pc.
     void step(std::ostream* trace);
+
+    // Register slots, where register number 31 means sp or xzr (see isa.h).
     uint64_t readSlotDN(uint32_t index) const;   // 31 → sp
     uint64_t readSlotM(uint32_t index) const;    // 31 → xzr
     void writeSlotD(uint32_t index, uint64_t value);
+
+    // cmp sets the flags; b.cond reads them.
     void compare(uint64_t lhs, uint64_t rhs);
     bool conditionHolds(uint32_t cond) const;
+
+    // Throws unless a load or store at `address` is allowed.
     void checkDataAddress(uint64_t address) const;
 
     std::istream& in_;

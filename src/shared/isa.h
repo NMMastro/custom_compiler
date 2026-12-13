@@ -54,11 +54,14 @@ struct Instr {
 const InstrSpec* findInstr(std::string_view mnemonic);
 
 // Condition codes for b.cond, as written after the dot ("eq", "ne", ...).
+// findCondition maps a name to its 4-bit code; conditionName goes the other way.
 std::optional<uint32_t> findCondition(std::string_view name);
 std::string_view conditionName(uint32_t code);
 
 // Immediate ranges, in bytes, for range checking and documentation.
 struct ImmRange { int64_t min, max, multiple; };
+
+// The range of the immediate field in a given form ({0, 0, 1} if it has none).
 ImmRange immRange(Form form);
 
 // Packs an Instr into its 32-bit encoding. Throws CompileError on out-of-range
