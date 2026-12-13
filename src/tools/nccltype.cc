@@ -3,9 +3,9 @@
 //   nccltype [file.tree]      writes the annotated tree as a .typed file
 #include <sstream>
 
-#include "common/parse_tree.h"
+#include "shared/parse_tree.h"
+#include "stages/3_typecheck/type_checker.h"
 #include "tools/cli.h"
-#include "nccl/type_checker.h"
 
 int main(int argc, char** argv) {
     cli::Args args = cli::parseArgs(argc, argv);

@@ -1,5 +1,6 @@
 // ncclc - the NCCL compiler driver: source in, machine code (or any
-// intermediate) out, all stages run in memory.
+// intermediate) out. The stages themselves are chained by pipeline::compile();
+// this file only turns flags into pipeline options and prints the result.
 //
 //   ncclc prog.nccl                    ARM64 assembly on stdout
 //   ncclc --emit-tokens prog.nccl      stop after scanning
@@ -14,21 +15,16 @@
 //   -o FILE                            write the output there instead of stdout
 #include <fstream>
 #include <iostream>
-#include <sstream>
 
-#include "arm64/armcom.h"
-#include "arm64/assembler.h"
-#include "arm64/emulator.h"
-#include "arm64/linker.h"
-#include "common/parse_tree.h"
-#include "common/token.h"
+#include "pipeline.h"
+#include "shared/armcom.h"
+#include "shared/parse_tree.h"
+#include "shared/token.h"
 #include "tools/cli.h"
-#include "nccl/codegen.h"
-#include "nccl/lexer.h"
-#include "nccl/slr_parser.h"
-#include "nccl/type_checker.h"
 
 namespace {
+
+using pipeline::Stage;
 
 std::string dirOf(const std::string& path) {
     size_t slash = path.find_last_of('/');
@@ -43,15 +39,26 @@ std::string runtimeDir(const cli::Args& args, const char* argv0) {
     return dirOf(argv0) + "/../runtime";
 }
 
-arm64::ObjectFile linkWithRuntime(const arm64::ObjectFile& program, const std::string& runtime) {
-    // alloc.com must be last: its heap starts where the program ends.
-    std::vector<arm64::ObjectFile> objects{program};
+// print.com then alloc.com: alloc must be last, since its heap starts where
+// the program ends.
+std::vector<arm64::ObjectFile> loadRuntime(const std::string& dir) {
+    std::vector<arm64::ObjectFile> libraries;
     for (const char* lib : {"print.com", "alloc.com"}) {
-        objects.push_back(arm64::fromArmcom(cli::readBytes(runtime + "/" + lib)));
+        libraries.push_back(arm64::fromArmcom(cli::readBytes(dir + "/" + lib)));
     }
-    arm64::ObjectFile linked = arm64::link(objects);
-    arm64::requireFullyLinked(linked);
-    return linked;
+    return libraries;
+}
+
+// Which stage the flags ask to stop after. Plain "ncclc prog.nccl" stops after
+// code generation and prints the assembly.
+Stage stopAfter(const cli::Args& args) {
+    if (args.has("--emit-tokens")) return Stage::Scan;
+    if (args.has("--emit-tree")) return Stage::Parse;
+    if (args.has("--emit-typed")) return Stage::TypeCheck;
+    if (args.has("--emit-armcom")) return Stage::Assemble;
+    if (args.has("--link")) return Stage::Link;
+    if (args.has("--run")) return Stage::Run;
+    return Stage::CodeGen;
 }
 
 int64_t parseValue(const std::string& text) {
@@ -89,52 +96,42 @@ int main(int argc, char** argv) {
     if (!outputPath.empty()) file.open(outputPath, std::ios::binary);
     std::ostream& out = outputPath.empty() ? std::cout : file;
 
-    int status = 0;
+    pipeline::Result result;
+    pipeline::Options options;
+    options.stopAfter = stopAfter(args);
     try {
-        // ---- the front end, stage by stage, in memory ------------------------
         std::string source = cli::readAll(positional[0]);
-        std::vector<common::Token> tokens = nccl::scan(source);
-        if (args.has("--emit-tokens")) { common::writeTokens(out, tokens); return 0; }
-
-        std::unique_ptr<common::Node> tree = nccl::parse(tokens);
-        if (args.has("--emit-tree")) { common::writeTree(out, *tree, false); return 0; }
-
-        nccl::typeCheck(*tree);
-        if (args.has("--emit-typed")) { common::writeTree(out, *tree, true); return 0; }
-
-        std::string assembly = nccl::generate(*tree);
-        if (!args.has("--emit-armcom") && !args.has("--link") && !args.has("--run")) { out << assembly; return 0; }
-
-        // ---- the back end ------------------------------------------------------
-        arm64::ObjectFile object = arm64::assemble(assembly);
-        if (args.has("--emit-armcom")) { cli::writeBytes(out, arm64::toArmcom(object)); return 0; }
-
-        arm64::ObjectFile linked = linkWithRuntime(object, runtimeDir(args, argv[0]));
-        if (args.has("--link")) { cli::writeBytes(out, linked.code); return 0; }
-
-        // ---- --run: execute in the emulator ----------------------------------------
-        std::vector<int64_t> values;
-        for (size_t i = 1; i < positional.size(); ++i) values.push_back(parseValue(positional[i]));
-        arm64::Emulator emulator(std::cin, out);
-        emulator.load(linked.code);
-        if (arrayMode) {
-            emulator.placeArray(values);
-        } else {
-            for (size_t i = 0; i < values.size() && i < 2; ++i) emulator.setReg(static_cast<int>(i), static_cast<uint64_t>(values[i]));
+        if (options.stopAfter >= Stage::Link) options.runtime = loadRuntime(runtimeDir(args, argv[0]));
+        if (options.stopAfter == Stage::Run) {
+            for (size_t i = 1; i < positional.size(); ++i) options.args.push_back(parseValue(positional[i]));
+            options.arrayMode = arrayMode;
+            options.input = &std::cin;
+            options.output = &out;   // stream the program's output as it runs
         }
-        try {
-            emulator.run();
-        } catch (const common::CompileError& e) {
-            out.flush();
-            std::cerr << "ERROR: " << e.what() << '\n';
-            status = 1;
-        }
-        out.flush();
-        emulator.dumpRegisters(std::cerr);
-        std::cerr << (status == 0 ? "Program exited normally.\n" : "Program crashed.\n");
-    } catch (const common::CompileError& e) {
+        result = pipeline::compile(source, options);
+    } catch (const common::CompileError& e) {   // unreadable file, bad argument
         std::cerr << "ERROR: " << e.what() << '\n';
         return 1;
     }
-    return status;
+    if (!result.ok()) {
+        std::cerr << "ERROR: " << result.error << '\n';
+        return 1;
+    }
+
+    switch (options.stopAfter) {
+        case Stage::Scan:      common::writeTokens(out, result.tokens); break;
+        case Stage::Parse:     common::writeTree(out, *result.tree, false); break;
+        case Stage::TypeCheck: common::writeTree(out, *result.tree, true); break;
+        case Stage::CodeGen:   out << result.assembly; break;
+        case Stage::Assemble:  cli::writeBytes(out, arm64::toArmcom(result.object)); break;
+        case Stage::Link:      cli::writeBytes(out, result.program.code); break;
+        case Stage::Run: {
+            const pipeline::RunResult& run = result.run;
+            if (run.crashed) std::cerr << "ERROR: " << run.crashMessage << '\n';
+            std::cerr << run.registerDump;
+            std::cerr << (run.crashed ? "Program crashed.\n" : "Program exited normally.\n");
+            return run.crashed ? 1 : 0;
+        }
+    }
+    return 0;
 }

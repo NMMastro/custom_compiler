@@ -143,9 +143,11 @@ TOTAL: 251 passed, 0 failed
 ## Repository map
 
 ```
-src/common/    tokens, DFA + maximal munch, parse tree and its text formats
-src/nccl/      lexer, SLR(1) parser (+ grammar tables), type checker, code generator
-src/arm64/     ISA table, assembler, ARMCOM container, linker, emulator
+src/stages/    one folder per compiler stage, in order:
+                 1_scan  2_parse  3_typecheck  4_codegen  5_assemble  6_link  7_run
+src/shared/    code several stages use: tokens, DFA, parse tree, ARM64 instruction
+               table, object files, errors
+src/pipeline   compile(): runs the stages in order and keeps every stage's output
 src/tools/     one main() per command-line tool
 runtime/       print.com and alloc.com (prebuilt runtime libraries)
 examples/      NCCL programs, hand-written assembly, the relocating loader
@@ -159,7 +161,7 @@ emits and why.
 
 ## Design notes worth reading
 
-* **One instruction table.** `src/arm64/isa.cc` defines each mnemonic's opcode
+* **One instruction table.** `src/shared/isa.cc` defines each mnemonic's opcode
   bits and operand layout once; the assembler encodes with it and the emulator
   decodes with it, so the two cannot disagree.
 * **ARMCOM's self-describing trick.** An object file's cookie is the
@@ -193,5 +195,5 @@ copy-pasted starter code, exceptions instead of sentinel returns, a single
 ISA table, and the pieces the course provided as black boxes (the emulator,
 the linker, the object-file format) implemented from scratch. The prebuilt
 runtime libraries `runtime/print.com` and `runtime/alloc.com`, the SLR(1)
-parse tables in `src/nccl/grammar.h`, and the reference outputs under
+parse tables in `src/stages/2_parse/grammar.h`, and the reference outputs under
 `tests/golden/` come from the course; everything else is my own.

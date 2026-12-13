@@ -1,10 +1,10 @@
 // asm_lexer.cc - see asm_lexer.h.
-#include "arm64/asm_lexer.h"
+#include "stages/5_assemble/asm_lexer.h"
 
 #include <map>
 
-#include "arm64/asm_dfa.h"
-#include "common/dfa.h"
+#include "shared/dfa.h"
+#include "stages/5_assemble/asm_dfa.h"
 
 namespace arm64 {
 

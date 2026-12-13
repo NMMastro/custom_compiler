@@ -1,11 +1,11 @@
 // type_checker.cc - see type_checker.h.
-#include "nccl/type_checker.h"
+#include "stages/3_typecheck/type_checker.h"
 
 #include <map>
 #include <string>
 #include <vector>
 
-#include "common/error.h"
+#include "shared/error.h"
 
 namespace nccl {
 

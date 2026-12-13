@@ -2,7 +2,7 @@
 
 The toolchain targets a small subset of ARM64: 14 instructions
 plus conditional branches, 64-bit registers, and one data directive. The
-instruction table lives in `src/arm64/isa.cc` and is the single source of
+instruction table lives in `src/shared/isa.cc` and is the single source of
 truth for the assembler's encoder and the emulator's decoder.
 
 ## Registers

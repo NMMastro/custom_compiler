@@ -1,12 +1,12 @@
 // assembler.cc - see assembler.h.
-#include "arm64/assembler.h"
+#include "stages/5_assemble/assembler.h"
 
 #include <map>
 #include <set>
 
-#include "arm64/asm_lexer.h"
-#include "arm64/isa.h"
-#include "common/error.h"
+#include "shared/error.h"
+#include "shared/isa.h"
+#include "stages/5_assemble/asm_lexer.h"
 
 namespace arm64 {
 

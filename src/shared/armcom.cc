@@ -1,9 +1,9 @@
 // armcom.cc - see armcom.h.
-#include "arm64/armcom.h"
+#include "shared/armcom.h"
 
 #include <string>
 
-#include "common/error.h"
+#include "shared/error.h"
 
 namespace arm64 {
 

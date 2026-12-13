@@ -19,7 +19,7 @@ interfaces in `ARCHITECTURE.md`. Behaviour was preserved; structure was not.
 ## Step 0 - Scaffolding
 
 **Build:** `Makefile` (C++20, `-Wall -Wextra -pedantic-errors`), directory
-layout, `src/common/{error.h, token.h}`, `tests/run.sh` harness that runs
+layout, `src/shared/{error.h, token.h}`, `tests/run.sh` harness that runs
 every `tests/*/run.sh` suite and reports pass/fail counts, `tests/golden/`
 populated with the reference outputs.
 
@@ -31,13 +31,13 @@ reports 0 failures.
 ## Step 1 - ISA table, assembly tokenizer, assembler (raw binary mode)
 
 **Build:**
-- `common/dfa` - `.dfa` reader and Simplified Maximal Munch.
-- `arm64/isa` - the instruction table; `encode()`; register-slot rules
+- `shared/dfa` - `.dfa` reader and Simplified Maximal Munch.
+- `shared/isa` - the instruction table; `encode()`; register-slot rules
   (`xzr` in `m` only, `sp` in `d`/`n` only); immediate range checks with
   two's-complement masking.
-- `arm64/asm_lexer` - assembly tokenizer emitting `NEWLINE` tokens so its
+- `stages/5_assemble/asm_lexer` - assembly tokenizer emitting `NEWLINE` tokens so its
   output feeds the assembler directly.
-- `arm64/assembler` - produces an `ObjectFile`; this step only uses `.code`.
+- `stages/5_assemble/assembler` - produces an `ObjectFile`; this step only uses `.code`.
 - Tools: `asm` (text in, raw binary out; `--tokens` to dump tokens), `dfa`,
   `smm`.
 
@@ -54,7 +54,7 @@ reports 0 failures.
 
 ## Step 2 - Emulator
 
-**Build:** `arm64/emulator` using `isa::decode()`; tool `emu` with the
+**Build:** `stages/7_run/emulator` using `isa::decode()`; tool `emu` with the
 reference CLI (`emu prog.bin [x0 [x1]]`, `emu -a prog.bin v1 v2 …`), the
 same register-dump format, and memory-mapped stdin/stdout.
 
@@ -76,9 +76,9 @@ own assembler and compiler:
 ## Step 3 - ARMCOM object files and the linker
 
 **Build:**
-- `arm64/assembler`: `.import`, `.export`, REL generation for `.8byte label`.
-- `arm64/armcom`: writer, reader, `strip()`.
-- `arm64/linker` and tool `link` (`link a.com b.com … [--strip]`).
+- `stages/5_assemble/assembler`: `.import`, `.export`, REL generation for `.8byte label`.
+- `shared/armcom`: writer, reader, `strip()`.
+- `stages/6_link/linker` and tool `link` (`link a.com b.com … [--strip]`).
 - Tool `asm --armcom`.
 
 **Test gate - `tests/link/`:**
@@ -96,7 +96,7 @@ own assembler and compiler:
 
 ## Step 4 - NCCL lexer
 
-**Build:** `nccl/lexer` over `nccl_dfa.h` (the DFA as a raw string), tool
+**Build:** `stages/1_scan/lexer` over `nccl_dfa.h` (the DFA as a raw string), tool
 `ncclscan`.
 
 **Test gate - `tests/scan/`:**
@@ -110,8 +110,8 @@ own assembler and compiler:
 
 ## Step 5 - Parser
 
-**Build:** `common/parse_tree` (with `.tree`/`.typed` reader and writer),
-`nccl/slr_parser`, `nccl/grammar.h`, tool `ncclparse`.
+**Build:** `shared/parse_tree` (with `.tree`/`.typed` reader and writer),
+`stages/2_parse/slr_parser`, `stages/2_parse/grammar.h`, tool `ncclparse`.
 
 **Test gate - `tests/parse/`:**
 | Test | Reference |
@@ -125,7 +125,7 @@ own assembler and compiler:
 
 ## Step 6 - Type checker
 
-**Build:** `nccl/type_checker`, tool `nccltype`.
+**Build:** `stages/3_typecheck/type_checker`, tool `nccltype`.
 
 **Test gate - `tests/type/`:**
 | Test | Reference |
@@ -139,10 +139,10 @@ own assembler and compiler:
 
 ## Step 7 - Code generator and `ncclc` driver
 
-**Build:** `nccl/codegen` with an `Emitter` (labels, push/pop, load-constant,
-annotated output); tool `ncclgen`; driver `ncclc` chaining all stages in
-memory with `--emit-*` flags and `--link`/`--run` that invoke the back-end
-libraries directly.
+**Build:** `stages/4_codegen/codegen` with an `Emitter` (labels, push/pop, load-constant,
+annotated output); tool `ncclgen`; `pipeline::compile()` chaining all stages
+in memory; driver `ncclc` on top of it, with `--emit-*` flags and
+`--link`/`--run`.
 
 **Test gate - `tests/e2e/`.** Each case is a directory with `prog.nccl`,
 `args` (register or array inputs), optional `stdin`, and expected `stdout`

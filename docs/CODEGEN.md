@@ -1,6 +1,6 @@
 # Code generation
 
-`nccl/codegen.cc` turns a type-annotated parse tree into ARM64 assembly. The
+`stages/4_codegen/codegen.cc` turns a type-annotated parse tree into ARM64 assembly. The
 strategy is the simplest correct one - a stack machine with a frame pointer
 - chosen so that every construct maps to a short, recognizable instruction
 sequence. There is no register allocation and no optimization.

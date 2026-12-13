@@ -1,9 +1,9 @@
 // isa.cc - see isa.h.
-#include "arm64/isa.h"
+#include "shared/isa.h"
 
 #include <array>
 
-#include "common/error.h"
+#include "shared/error.h"
 
 namespace arm64 {
 

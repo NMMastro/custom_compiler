@@ -21,7 +21,7 @@ missing=""
 while IFS= read -r rule; do
     [[ -z "$rule" || "$rule" == .CFG || "$rule" == "start BOF procedures EOF" ]] && continue
     grep -qxF "$rule" "$TMP/all.tree" || missing="$missing [$rule]"
-done < <(sed -n '/kNcclCfg = R"(/,/)";/p' "$ROOT/src/nccl/grammar.h" | sed '1s/.*R"(//; $d')
+done < <(sed -n '/kNcclCfg = R"(/,/)";/p' "$ROOT/src/stages/2_parse/grammar.h" | sed '1s/.*R"(//; $d')
 check_eq "allrules.nccl covers every grammar rule" "" "$missing"
 
 # Tree reader ∘ writer is the identity (the type checker and code generator

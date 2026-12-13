@@ -8,8 +8,8 @@
 // Order matters only in that code is laid out in argument order; the
 // allocation library must come last because its heap begins where the program
 // ends.
-#include "arm64/armcom.h"
-#include "arm64/linker.h"
+#include "shared/armcom.h"
+#include "stages/6_link/linker.h"
 #include "tools/cli.h"
 
 int main(int argc, char** argv) {

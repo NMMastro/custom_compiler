@@ -1,12 +1,12 @@
 // lexer.cc - see lexer.h.
-#include "nccl/lexer.h"
+#include "stages/1_scan/lexer.h"
 
 #include <map>
 #include <string>
 
-#include "common/dfa.h"
-#include "common/error.h"
-#include "nccl/nccl_dfa.h"
+#include "shared/dfa.h"
+#include "shared/error.h"
+#include "stages/1_scan/nccl_dfa.h"
 
 namespace nccl {
 

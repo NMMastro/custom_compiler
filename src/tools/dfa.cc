@@ -6,7 +6,7 @@
 // (".EMPTY" for the empty string) and prints "<string> true|false" for each.
 #include <sstream>
 
-#include "common/dfa.h"
+#include "shared/dfa.h"
 #include "tools/cli.h"
 
 int main(int argc, char** argv) {

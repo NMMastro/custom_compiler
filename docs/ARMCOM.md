@@ -39,7 +39,7 @@ are all correct.
 Consequently, "stripping" an ARMCOM file to raw code means removing the
 20-byte header **and** subtracting 20 from every relocated word. Our
 `ObjectFile` struct keeps code-relative offsets internally; the conversion
-happens only in `arm64/armcom.cc`.
+happens only in `shared/armcom.cc`.
 
 ## Assembling to ARMCOM
 
@@ -55,7 +55,7 @@ relocation.
 
 ## Linking
 
-`bin/link a.com b.com …` (in `arm64/linker.cc`) places each file's code
+`bin/link a.com b.com …` (in `stages/6_link/linker.cc`) places each file's code
 after the previous one and, with `offset_i` the position of file *i*:
 
 1. **Relocate.** For each REL in file *i*, add `offset_i` to the word it

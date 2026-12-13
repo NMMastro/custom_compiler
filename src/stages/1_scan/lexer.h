@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-#include "common/token.h"
+#include "shared/token.h"
 
 namespace nccl {
 

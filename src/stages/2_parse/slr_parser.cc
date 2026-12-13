@@ -1,11 +1,11 @@
 // slr_parser.cc - see slr_parser.h.
-#include "nccl/slr_parser.h"
+#include "stages/2_parse/slr_parser.h"
 
 #include <deque>
 #include <sstream>
 
-#include "common/error.h"
-#include "nccl/grammar.h"
+#include "shared/error.h"
+#include "stages/2_parse/grammar.h"
 
 namespace nccl {
 

@@ -10,8 +10,8 @@
 // output and the prebuilt runtime libraries.
 #include <iomanip>
 
-#include "arm64/armcom.h"
-#include "arm64/isa.h"
+#include "shared/armcom.h"
+#include "shared/isa.h"
 #include "tools/cli.h"
 
 int main(int argc, char** argv) {

@@ -4,9 +4,9 @@
 //                              and alloc.com to run)
 #include <sstream>
 
-#include "common/parse_tree.h"
+#include "shared/parse_tree.h"
+#include "stages/4_codegen/codegen.h"
 #include "tools/cli.h"
-#include "nccl/codegen.h"
 
 int main(int argc, char** argv) {
     cli::Args args = cli::parseArgs(argc, argv);

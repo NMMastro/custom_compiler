@@ -27,8 +27,8 @@
 #include <utility>
 #include <vector>
 
-#include "common/parse_tree.h"
-#include "common/token.h"
+#include "shared/parse_tree.h"
+#include "shared/token.h"
 
 namespace nccl {
 

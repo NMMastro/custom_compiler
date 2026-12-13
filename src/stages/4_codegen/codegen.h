@@ -24,7 +24,7 @@
 
 #include <string>
 
-#include "common/parse_tree.h"
+#include "shared/parse_tree.h"
 
 namespace nccl {
 

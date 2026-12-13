@@ -1,12 +1,12 @@
 // emulator.cc - see emulator.h.
-#include "arm64/emulator.h"
+#include "stages/7_run/emulator.h"
 
 #include <iomanip>
 #include <istream>
 #include <ostream>
 #include <sstream>
 
-#include "common/error.h"
+#include "shared/error.h"
 
 namespace arm64 {
 

@@ -29,8 +29,8 @@
 #include <utility>
 #include <vector>
 
-#include "arm64/object.h"
-#include "common/token.h"
+#include "shared/object.h"
+#include "shared/token.h"
 
 namespace arm64 {
 

@@ -1,4 +1,4 @@
-#include "common/token.h"
+#include "shared/token.h"
 
 #include <istream>
 #include <ostream>

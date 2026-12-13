@@ -1,11 +1,11 @@
 // linker.cc - see linker.h.
-#include "arm64/linker.h"
+#include "stages/6_link/linker.h"
 
 #include <map>
 #include <set>
 #include <string>
 
-#include "common/error.h"
+#include "shared/error.h"
 
 namespace arm64 {
 

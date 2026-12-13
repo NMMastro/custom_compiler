@@ -7,7 +7,7 @@
 // string cannot be tokenized.
 #include <sstream>
 
-#include "common/dfa.h"
+#include "shared/dfa.h"
 #include "tools/cli.h"
 
 int main(int argc, char** argv) {

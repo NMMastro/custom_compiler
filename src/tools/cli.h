@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-#include "common/error.h"
+#include "shared/error.h"
 
 namespace cli {
 

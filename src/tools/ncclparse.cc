@@ -7,10 +7,10 @@
 // On a syntax error prints exactly "ERROR at k" (k = 1 + tokens consumed).
 #include <sstream>
 
-#include "common/parse_tree.h"
-#include "common/token.h"
+#include "shared/parse_tree.h"
+#include "shared/token.h"
+#include "stages/2_parse/slr_parser.h"
 #include "tools/cli.h"
-#include "nccl/slr_parser.h"
 
 int main(int argc, char** argv) {
     cli::Args args = cli::parseArgs(argc, argv);

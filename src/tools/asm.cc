@@ -4,10 +4,10 @@
 //   asm --armcom [file.asm]     ARMCOM object file on stdout
 //   asm --tokens [file.asm]     just print the token stream
 //   asm --symbols [file.asm]    also print the label table on stderr
-#include "arm64/armcom.h"
-#include "arm64/asm_lexer.h"
-#include "arm64/assembler.h"
-#include "common/token.h"
+#include "shared/armcom.h"
+#include "shared/token.h"
+#include "stages/5_assemble/asm_lexer.h"
+#include "stages/5_assemble/assembler.h"
 #include "tools/cli.h"
 
 int main(int argc, char** argv) {

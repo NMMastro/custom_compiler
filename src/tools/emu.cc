@@ -12,7 +12,7 @@
 // loader normally, 1 if it crashed (the dump is still printed).
 #include <iostream>
 
-#include "arm64/emulator.h"
+#include "stages/7_run/emulator.h"
 #include "tools/cli.h"
 
 namespace {

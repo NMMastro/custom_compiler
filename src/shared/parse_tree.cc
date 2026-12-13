@@ -1,11 +1,11 @@
 // parse_tree.cc - see parse_tree.h.
-#include "common/parse_tree.h"
+#include "shared/parse_tree.h"
 
 #include <istream>
 #include <ostream>
 #include <sstream>
 
-#include "common/error.h"
+#include "shared/error.h"
 
 namespace common {
 

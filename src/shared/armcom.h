@@ -29,7 +29,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "arm64/object.h"
+#include "shared/object.h"
 
 namespace arm64 {
 

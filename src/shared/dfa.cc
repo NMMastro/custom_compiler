@@ -1,10 +1,10 @@
 // dfa.cc - see dfa.h.
-#include "common/dfa.h"
+#include "shared/dfa.h"
 
 #include <istream>
 #include <sstream>
 
-#include "common/error.h"
+#include "shared/error.h"
 
 namespace common {
 

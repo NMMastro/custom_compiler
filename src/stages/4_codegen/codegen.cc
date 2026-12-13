@@ -1,11 +1,11 @@
 // codegen.cc - see codegen.h.
-#include "nccl/codegen.h"
+#include "stages/4_codegen/codegen.h"
 
 #include <map>
 #include <sstream>
 #include <vector>
 
-#include "common/error.h"
+#include "shared/error.h"
 
 namespace nccl {
 

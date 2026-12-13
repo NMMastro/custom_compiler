@@ -21,7 +21,7 @@
 // that failed. On success the tree can be written as a .typed file.
 #pragma once
 
-#include "common/parse_tree.h"
+#include "shared/parse_tree.h"
 
 namespace nccl {
 

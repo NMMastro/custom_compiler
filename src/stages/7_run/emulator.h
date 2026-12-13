@@ -29,7 +29,7 @@
 #include <iosfwd>
 #include <vector>
 
-#include "arm64/isa.h"
+#include "shared/isa.h"
 
 namespace arm64 {
 

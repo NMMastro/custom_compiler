@@ -76,7 +76,7 @@ lvalue     → ID | STAR factor | LPAREN lvalue RPAREN
 ```
 
 The grammar is SLR(1); the parser is driven by tables generated from it
-(`src/nccl/grammar.h`). The tree the parser produces is written in the
+(`src/stages/2_parse/grammar.h`). The tree the parser produces is written in the
 `.tree` format: one line per node, in preorder, rule nodes as
 `lhs rhs…` and leaves as `KIND lexeme`.
 

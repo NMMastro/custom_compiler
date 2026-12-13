@@ -1,10 +1,11 @@
 # NCCL (Nate's Custom Coding Language) - an NCCL → ARM64 compiler toolchain
 #
 # Layout:
-#   src/common/*.cc   shared infrastructure (tokens, DFA, parse tree)
-#   src/arm64/*.cc    back end: ISA table, assembler, ARMCOM, linker, emulator
-#   src/nccl/*.cc     front end: lexer, parser, type checker, code generator
-#   src/tools/*.cc    one main() per executable  →  bin/<name>
+#   src/stages/N_name/   one folder per compiler stage, in pipeline order (1_scan … 7_run)
+#   src/shared/          code used by more than one stage (tokens, DFA, parse tree,
+#                        ARM64 instruction table, object files, errors)
+#   src/pipeline.cc      runs the stages in order and keeps every stage's output
+#   src/tools/*.cc       one main() per executable  →  bin/<name>
 #
 # Targets:
 #   make            build every tool into bin/
@@ -16,7 +17,7 @@ CXX      ?= g++
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -pedantic-errors -Wno-unused-parameter
 CPPFLAGS += -Isrc -MMD -MP
 
-LIB_SRCS  := $(wildcard src/common/*.cc) $(wildcard src/arm64/*.cc) $(wildcard src/nccl/*.cc)
+LIB_SRCS  := $(wildcard src/*.cc) $(wildcard src/shared/*.cc) $(wildcard src/stages/*/*.cc)
 LIB_OBJS  := $(patsubst src/%.cc,build/%.o,$(LIB_SRCS))
 TOOL_SRCS := $(wildcard src/tools/*.cc)
 TOOLS     := $(patsubst src/tools/%.cc,bin/%,$(TOOL_SRCS))
