@@ -1,0 +1,5 @@
+long wain(long a, long b) {
+  putchar(65 + 256 * 7);
+  putchar(10);
+  return 0;
+}

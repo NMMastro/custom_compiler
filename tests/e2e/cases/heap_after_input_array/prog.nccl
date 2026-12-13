@@ -1,0 +1,11 @@
+long wain(long* a, long b) {
+  long* h = NULL;
+  long i = 0;
+  long s = 0;
+  h = new long[b];
+  while (i < b) { *(h + i) = 100; i = i + 1; }
+  i = 0;
+  while (i < b) { s = s + *(a + i); i = i + 1; }
+  delete [] h;
+  return s;
+}

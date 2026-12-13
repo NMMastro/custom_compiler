@@ -1,0 +1,19 @@
+long wain(long a, long b) {
+  long* p = NULL;
+  long* q = NULL;
+  long i = 0;
+  long s = 0;
+  while (i < 1000) {
+    p = new long[3];
+    *p = i;
+    *(p + 2) = i;
+    s = s + *p + *(p + 2);
+    delete [] p;
+    i = i + 1;
+  }
+  q = new long[5];
+  *(q + 4) = 1;
+  s = s + *(q + 4);
+  delete [] q;
+  return s;
+}

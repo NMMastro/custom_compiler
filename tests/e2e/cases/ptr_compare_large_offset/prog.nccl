@@ -1,0 +1,8 @@
+long wain(long* a, long b) {
+  long r = 0;
+  if (a + 536870912 > a) { r = 1; } else { r = 2; }
+  if (a < a + 536870912) { r = r * 10 + 1; } else { r = r * 10 + 2; }
+  if (a + 536870912 >= a + 1) { r = r * 10 + 1; } else { r = r * 10 + 2; }
+  if (a <= a + 536870912) { r = r * 10 + 1; } else { r = r * 10 + 2; }
+  return r;
+}

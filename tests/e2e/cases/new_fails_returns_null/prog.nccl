@@ -1,0 +1,7 @@
+long wain(long a, long b) {
+  long* p = NULL;
+  long r = 0;
+  p = new long[1000000000];
+  if (p == NULL) { r = 1; } else { r = 2; }
+  return r;
+}

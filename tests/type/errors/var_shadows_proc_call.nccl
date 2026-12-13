@@ -1,0 +1,1 @@
+long p(long p) { return p; } long wain(long a, long p) { return p(a); }

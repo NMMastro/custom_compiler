@@ -1,0 +1,10 @@
+long wain(long* a, long b) {
+  long x = 0;
+  long* p = NULL;
+  long* q = NULL;
+  p = a;
+  q = a + b;
+  x = q - p;
+  *(&x) = x + 1;
+  return x * (*(&b));
+}

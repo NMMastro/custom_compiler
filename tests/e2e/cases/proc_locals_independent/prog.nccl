@@ -1,0 +1,13 @@
+long f(long n) {
+  long x = 0;
+  long y = 0;
+  x = n;
+  y = n * 2;
+  return x + y;
+}
+long wain(long a, long b) {
+  long x = 100;
+  long y = 0;
+  y = f(a) + f(b);
+  return x + y;
+}

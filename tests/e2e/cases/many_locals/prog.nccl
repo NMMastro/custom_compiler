@@ -1,0 +1,6 @@
+long wain(long a, long b) {
+  long v1 = 1; long v2 = 2; long v3 = 3; long v4 = 4; long v5 = 5;
+  long v6 = 6; long v7 = 7; long v8 = 8; long v9 = 9; long v10 = 10;
+  v1 = v10 * 10;
+  return v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + a;
+}

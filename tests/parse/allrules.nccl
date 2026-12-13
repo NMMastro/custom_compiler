@@ -1,0 +1,33 @@
+// Exercises every production in the NCCL grammar at least once.
+long noargs() { return 1; }
+long one(long a) { return a; }
+long two(long* p, long n) {
+  long* q = NULL;
+  long i = 0;
+  q = p;
+  while (i < n) {
+    *(q + i) = *(q + i) * 2;
+    i = i + 1;
+  }
+  return *p;
+}
+long wain(long* arr, long size) {
+  long x = 3;
+  long y = 7;
+  long* r = NULL;
+  r = new long[size];
+  if (x == y) { x = 1; } else { x = 2; }
+  if (x != y) { x = 1; } else { x = 2; }
+  if (x <= y) { x = 1; } else { x = 2; }
+  if (x >= y) { x = 1; } else { x = 2; }
+  if (x > y) { x = 1; } else { x = 2; }
+  x = (x + y) - y * x / y % 3;
+  y = noargs() + one(x) + two(arr, size) + getchar();
+  *r = x;
+  (y) = *(r + 0) - x;
+  x = *(&y);
+  println(x);
+  putchar(65);
+  if (r == NULL) { x = 0; } else { delete [] r; }
+  return y;
+}

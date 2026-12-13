@@ -1,0 +1,12 @@
+long clobber() {
+  long a = 1; long b = 2; long c = 3;
+  a = a + b + c;
+  return a;
+}
+long wain(long a, long b) {
+  long x = 0;
+  long y = 0;
+  x = a * 10;
+  y = clobber();
+  return x + a + y;
+}

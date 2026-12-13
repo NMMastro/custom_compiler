@@ -1,0 +1,4 @@
+long wain(long a, long b) {
+  putchar(getchar());
+  return 0;
+}

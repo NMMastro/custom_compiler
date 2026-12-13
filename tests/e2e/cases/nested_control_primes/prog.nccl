@@ -1,0 +1,19 @@
+long isprime(long n) {
+  long d = 2;
+  long r = 1;
+  if (n < 2) { r = 0; } else {
+    while (d * d <= n) {
+      if (n % d == 0) { r = 0; d = n; } else { d = d + 1; }
+    }
+  }
+  return r;
+}
+long wain(long a, long b) {
+  long i = 0;
+  long count = 0;
+  while (i <= a) {
+    if (isprime(i) == 1) { count = count + 1; println(i); } else { }
+    i = i + 1;
+  }
+  return count;
+}

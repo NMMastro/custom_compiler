@@ -1,0 +1,9 @@
+long wain(long a, long b) {
+  long max = 9223372036854775807;
+  long min = 0;
+  min = (0 - max) - 1;
+  println(max);
+  println(min);
+  println(0 - 241);
+  return min;
+}

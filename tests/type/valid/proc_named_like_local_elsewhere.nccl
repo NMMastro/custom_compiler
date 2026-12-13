@@ -1,0 +1,3 @@
+long f() { return 1; }
+long g(long f) { return f; }
+long wain(long a, long b) { return f() + g(a); }

@@ -1,0 +1,11 @@
+// every token kind, keywords vs identifiers, and munching edge cases
+long wain(long* a, long b) { long c = 0; long* p = NULL; }
+if else while println putchar getchar return new delete
+Long longer wain2 NULLs iff x1y2 A
+( ) { } [ ] , ; & + - * / %
+= == != < > <= >=
+0 1 42 007 9223372036854775807
+a==b a=b a= =b a<=b a< =b
+x//comment
+y
+	z//tab before, comment after with symbols !@#$ and no newline at end

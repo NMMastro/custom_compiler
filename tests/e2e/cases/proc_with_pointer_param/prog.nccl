@@ -1,0 +1,10 @@
+long sum(long* p, long n) {
+  long total = 0;
+  long i = 0;
+  while (i < n) {
+    total = total + *(p + i);
+    i = i + 1;
+  }
+  return total;
+}
+long wain(long* a, long b) { return sum(a, b) + sum(a + 1, b - 1); }

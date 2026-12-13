@@ -1,0 +1,1 @@
+long wain(long a, long b) { return 9223372036854775808; }

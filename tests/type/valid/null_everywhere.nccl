@@ -1,0 +1,1 @@
+long wain(long* a, long b) { long* p = NULL; p = NULL; if (p == NULL) { p = a; } else { } delete [] NULL; return b; }

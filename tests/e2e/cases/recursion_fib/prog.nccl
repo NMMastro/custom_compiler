@@ -1,0 +1,6 @@
+long fib(long n) {
+  long r = 0;
+  if (n < 2) { r = n; } else { r = fib(n - 1) + fib(n - 2); }
+  return r;
+}
+long wain(long a, long b) { return fib(a); }

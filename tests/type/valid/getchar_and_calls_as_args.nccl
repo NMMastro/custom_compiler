@@ -1,0 +1,2 @@
+long f(long x, long* y) { return x + *y; }
+long wain(long* a, long b) { return f(getchar(), a) + f(f(1, a), a + 1); }

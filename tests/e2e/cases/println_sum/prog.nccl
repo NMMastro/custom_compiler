@@ -1,0 +1,4 @@
+long wain(long a, long b) {
+  println(a+b);
+  return 0;
+}

@@ -1,0 +1,1 @@
+long wain(long* a, long b) { println(a); return b; }

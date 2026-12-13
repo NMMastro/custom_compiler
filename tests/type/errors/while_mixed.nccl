@@ -1,0 +1,1 @@
+long wain(long* a, long b) { while (a < b) { b = 1; } return b; }

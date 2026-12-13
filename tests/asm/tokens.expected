@@ -1,0 +1,40 @@
+LABEL start:
+ID add
+REG x0
+COMMA ,
+REG x1
+COMMA ,
+ZREG xzr
+NEWLINE
+ID ldur
+REG x30
+COMMA ,
+LBRACK [
+ID sp
+COMMA ,
+INT -8
+RBRACK ]
+NEWLINE
+ID b
+DOTID .eq
+ID start
+NEWLINE
+LABEL data:
+DOTID .8byte
+HEXINT 0xCAFE
+NEWLINE
+DOTID .import
+ID print
+NEWLINE
+LABEL x:
+LABEL xz:
+LABEL xzr:
+LABEL x5:
+LABEL x55:
+ID x5a
+ID xzr1
+ID x123
+INT 0
+INT -12
+INT 12
+NEWLINE
