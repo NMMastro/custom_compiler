@@ -1,7 +1,7 @@
 // Prints every prime up to n (the first argument) using a sieve of
 // Eratosthenes on a heap-allocated array, and returns how many it found.
 //
-//   ncclc --run examples/nccl/sieve.nccl 50
+//   bin/nccl run examples/nccl/sieve.nccl 50
 long wain(long n, long unused) {
   long* composite = NULL;
   long i = 0;

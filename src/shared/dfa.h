@@ -38,7 +38,7 @@ public:
 
     // Parses the .ALPHABET/.STATES/.TRANSITIONS sections. Reading stops after
     // the ".INPUT" header line if one is present, leaving the rest of the stream
-    // for the caller (the dfa and smm tools read test strings from there).
+    // for the caller (for example, test strings to run through the DFA).
     static Dfa parse(std::istream& in);
 
     // Convenience overload for DFAs embedded in the program as string literals.

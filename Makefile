@@ -5,10 +5,10 @@
 #   src/shared/          code used by more than one stage (tokens, DFA, parse tree,
 #                        ARM64 instruction table, object files, errors)
 #   src/pipeline.cc      runs the stages in order and keeps every stage's output
-#   src/tools/*.cc       one main() per executable  →  bin/<name>
+#   src/main.cc          the `nccl` command  →  bin/nccl
 #
 # Targets:
-#   make            build every tool into bin/
+#   make            build bin/nccl
 #   make test       build, then run every suite under tests/
 #   make examples   compile and run the programs in examples/
 #   make clean      remove build/ and bin/
@@ -17,15 +17,13 @@ CXX      ?= g++
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -pedantic-errors -Wno-unused-parameter
 CPPFLAGS += -Isrc -MMD -MP
 
-LIB_SRCS  := $(wildcard src/*.cc) $(wildcard src/shared/*.cc) $(wildcard src/stages/*/*.cc)
-LIB_OBJS  := $(patsubst src/%.cc,build/%.o,$(LIB_SRCS))
-TOOL_SRCS := $(wildcard src/tools/*.cc)
-TOOLS     := $(patsubst src/tools/%.cc,bin/%,$(TOOL_SRCS))
+SRCS := src/main.cc src/pipeline.cc $(wildcard src/shared/*.cc) $(wildcard src/stages/*/*.cc)
+OBJS := $(patsubst src/%.cc,build/%.o,$(SRCS))
 
 .PHONY: all test examples clean
-all: $(TOOLS)
+all: bin/nccl
 
-bin/%: build/tools/%.o $(LIB_OBJS)
+bin/nccl: $(OBJS)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
@@ -42,4 +40,4 @@ examples: all
 clean:
 	rm -rf build bin
 
--include $(LIB_OBJS:.o=.d) $(patsubst src/tools/%.cc,build/tools/%.d,$(TOOL_SRCS))
+-include $(OBJS:.o=.d)

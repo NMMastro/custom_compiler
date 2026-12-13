@@ -239,4 +239,4 @@ Ftwice:
     br x30
 ```
 
-Run `bin/ncclc prog.nccl` to see the whole listing for any program.
+Run `bin/nccl compile --emit=asm prog.nccl` to see the whole listing for any program.

@@ -85,7 +85,7 @@ b 12             // jump over it
 
 ## The machine model (emulator)
 
-`bin/emu` follows the reference emulator's conventions so that reference
+`nccl emu` follows the reference emulator's conventions so that reference
 transcripts apply unchanged:
 
 | Item | Value |
@@ -93,7 +93,7 @@ transcripts apply unchanged:
 | Memory | 16 MiB (`0x1000000`), byte addressed, program loaded at 0 |
 | Initial `sp`, `x29` | `0x1000000` (stack grows down from the top of memory) |
 | Initial `x30` | `0xfffffe4` - a sentinel; when `pc` reaches it the program has returned to the loader |
-| Arguments | `emu prog.bin 5 7` sets `x0 = 5`, `x1 = 7`; `emu -a prog.bin 1 2 3` stores the words immediately after the program and sets `x0` = their address, `x1 = 3` |
+| Arguments | `nccl emu prog.bin 5 7` sets `x0 = 5`, `x1 = 7`; `nccl emu -a prog.bin 1 2 3` stores the words immediately after the program and sets `x0` = their address, `x1 = 3` |
 | stdin | a load (`ldur`) from `0xc000000000010000` returns the next byte, or −1 at end of file |
 | stdout | a store (`stur`) to `0xc000000000010008` writes the low byte |
 | Exit | prints all registers, `pc`, the flags (`vCzN`: capitals set) and `Program exited normally.` on stderr |
@@ -103,5 +103,5 @@ word that is not an instruction - stop the program with an `ERROR` message
 and exit status 1. NCCL's `NULL` is −65536, which is out of range, so a
 NULL dereference crashes as the language requires.
 
-`emu --trace` prints every executed instruction; `bin/disasm` prints a
+`nccl emu --trace` prints every executed instruction; `nccl disasm` prints a
 binary or ARMCOM file as assembly.

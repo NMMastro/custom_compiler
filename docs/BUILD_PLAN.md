@@ -1,8 +1,14 @@
 # Build plan
 
-> **Status:** all eight steps are complete and every gate passes -
-> `make test` reports 251 checks across 7 suites. This document is kept as a
-> record of how the project was built and verified.
+> **Status:** all eight steps are complete and every gate passes. This
+> document is kept as a record of how the project was built and verified.
+>
+> **Since then:** the separate tools named below (`ncclscan`, `ncclparse`,
+> `nccltype`, `ncclgen`, `ncclc`, `asm`, `link`, `emu`, `disasm`, `dfa`, `smm`)
+> were merged into one `nccl` command (see the README), and the source was
+> reorganized into one folder per stage. The checks that compared the separate
+> front-end tools with each other went with them; `make test` now reports 248
+> checks across the same 7 suites.
 
 The toolchain was built **bottom-up** - machine model first, language last -
 so that every stage could be tested the moment it existed, using either

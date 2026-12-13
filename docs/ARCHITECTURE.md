@@ -9,29 +9,37 @@ source.nccl ─scan─▶ tokens ─parse─▶ parse tree ─typecheck─▶ ty
                                                                                             │
   ┌─────────────────────────────────────────────────────────────────────────────────────────┘
   │
-  └─▶ asm --armcom ─▶ prog.com ──────────┐
-                     runtime/print.com ──┼─▶ link --strip ─▶ prog.bin ─▶ emu [-a arr] ─▶ stdout, x0
-                     runtime/alloc.com ──┘
+  └─assemble─▶ prog.com ────────┐
+              runtime/print.com ┼─link─▶ prog.bin ─run─▶ stdout, x0
+              runtime/alloc.com ┘
 ```
 
-Every arrow is a documented text or binary format, so each stage can be run,
-inspected, and tested on its own. The source tree mirrors the pipeline: each
+Every arrow is a documented text or binary format, so each stage's output can
+be inspected and tested on its own. The source tree mirrors the pipeline: each
 stage has a numbered folder, `src/stages/1_scan` through `src/stages/7_run`.
 
 `pipeline::compile()` (`src/pipeline.{h,cc}`) is the one place that chains the
 stages. It runs them in memory (no re-parsing between stages) up to a chosen
 stop point and returns a `Result` holding *every* stage's output - tokens, tree,
 typed tree, assembly, object file, linked program, run output - or the stage
-that rejected the program and why. The `ncclc` driver is a thin wrapper around
-it that prints one stage, chosen with `--emit-tokens`, `--emit-tree`,
-`--emit-typed`, `--emit-armcom`, `--link`, or `--run` (assembly is the default).
+that rejected the program and why.
+
+There is one executable, `nccl` (`src/main.cc`):
+
+| Command | What it does |
+|---|---|
+| `nccl compile prog.nccl [-o FILE]` | All stages through linking; raw machine code out |
+| `nccl compile --emit=tokens\|tree\|typed\|asm\|armcom prog.nccl` | Stop after stage 1, 2, 3, 4 or 5 and print its output |
+| `nccl run prog.nccl [-a] [values…]` | All seven stages: compile, link, and run in the emulator |
+| `nccl asm`, `nccl link`, `nccl emu` | Stages 5, 6 and 7 on their own, for hand-written assembly, object files and binaries |
+| `nccl disasm` | Machine code or an ARMCOM file back to assembly |
 
 ## Design principles
 
-1. **Library + thin tools.** All logic lives in the stage folders and `shared/`
-   (C++ namespaces `nccl::` for the language stages 1-4, `arm64::` for the
-   machine stages 5-7). Each command-line tool is a short `main()` that reads a
-   format, calls one library function, and writes a format.
+1. **Library + one thin program.** All logic lives in the stage folders and
+   `shared/` (C++ namespaces `nccl::` for the language stages 1-4, `arm64::` for
+   the machine stages 5-7). `main.cc` only turns command-line arguments into
+   calls to `pipeline::compile()` or a single stage, and prints the result.
 2. **One source of truth for the ISA.** `shared/isa` holds the instruction table
    (mnemonic, opcode bits, operand kinds). The assembler encodes with it and the
    emulator decodes with it, so an encoding bug cannot hide in one without
@@ -52,7 +60,7 @@ it that prints one stage, chosen with `--emit-tokens`, `--emit-tree`,
 ```
 custom_compiler/
 ├── README.md                   overview · quickstart · demo transcript
-├── Makefile                    builds libraries + tools; `make test`; `make examples`
+├── Makefile                    builds bin/nccl; `make test`; `make examples`
 ├── docs/
 │   ├── ARCHITECTURE.md         this file
 │   ├── BUILD_PLAN.md           implementation order with test gates
@@ -89,11 +97,7 @@ custom_compiler/
 │   │   ├── isa.{h,cc}          ARM64 instruction table; encode() / decode()      (5, 7)
 │   │   ├── object.h            ObjectFile{code, relocations, imports, exports}   (5, 6)
 │   │   └── armcom.{h,cc}       ObjectFile ⇄ ARMCOM bytes; strip()                (5, 6)
-│   └── tools/                  one main() per executable
-│       ncclscan ncclparse nccltype ncclgen ncclc    (front end)
-│       asm link emu disasm                           (back end)
-│       dfa smm                                       (generic automata tools)
-│       cli.h                   shared argument parsing and the error contract
+│   └── main.cc                 the `nccl` command: compile, run, asm, link, emu, disasm
 ├── runtime/                    print.com, alloc.com (prebuilt runtime libraries)
 ├── examples/
 │   ├── nccl/                   showcase NCCL programs
@@ -116,7 +120,7 @@ custom_compiler/
 | Stage | Unit | Input → Output | Notes |
 |---|---|---|---|
 | 1 scan | `lexer` | source text → `vector<Token>` | SMM over `nccl_dfa.h`; skips whitespace and `//` comments; promotes keyword IDs (`wain`, `long`, …); rejects NUMs outside 64-bit signed range. |
-| 2 parse | `slr_parser` | tokens → parse tree | Table-driven SLR(1). Tables in `grammar.h` are the SLR(1) automaton generated from the NCCL grammar. On failure throws `ERROR at k` (k = 1 + tokens consumed). Generic over any `.CFG/.TRANSITIONS/.REDUCTIONS` triple. |
+| 2 parse | `slr_parser` | tokens → parse tree | Table-driven SLR(1). Tables in `grammar.h` are the SLR(1) automaton generated from the NCCL grammar. On failure throws `syntax error at token k` (k = 1 + tokens consumed). Generic over any `.CFG/.TRANSITIONS/.REDUCTIONS` triple. |
 | 3 typecheck | `type_checker` | parse tree → annotated in place | One symbol table per procedure (`name → type`), a global procedure table (`name → signature`). Implements every semantic rule in `NCCL.md`; each violation throws with the rule that failed. |
 | 4 codegen | `codegen` | typed tree → assembly text | Stack-machine style: every expression leaves its value in `x0`; binary operators push the left operand. Emits `.import print init new delete`. See `CODEGEN.md` for the frame layout and register map. |
 | 5 assemble | `asm_lexer` | assembly text → tokens | SMM tokenizer for assembly (`ID REG ZREG INT HEXINT DOTID LABEL COMMA LBRACK RBRACK NEWLINE`). |
@@ -128,7 +132,7 @@ custom_compiler/
 
 | Unit | Used by | Responsibility |
 |---|---|---|
-| `error.h` | every stage | `CompileError` (stage name + message). Thrown by every stage; caught by `pipeline::compile()` or a tool's `main()`. |
+| `error.h` | every stage | `CompileError` (stage name + message). Thrown by every stage; caught by `pipeline::compile()` or `main()`. |
 | `token` | 1, 2, 5 | `Token{kind, lexeme}` plus readers/writers for the one-token-per-line format shared by the NCCL scanner, the assembly tokenizer, and the parser. |
 | `dfa` | 1, 5 | A deterministic finite automaton parsed from a small `.dfa` text format (`.ALPHABET / .STATES / .TRANSITIONS`). Provides `accepts()` and `munch()` - the Simplified Maximal Munch step used by both lexers. |
 | `parse_tree` | 2, 3, 4 | `Node` with an owning `children` vector. A node is either a *rule* (`lhs rhs...`) or a *token* (`KIND lexeme`), optionally annotated with a type. Reads/writes the preorder `.tree` / `.typed` formats. |
@@ -138,23 +142,26 @@ custom_compiler/
 
 ## Data formats
 
-| Format | Producer → Consumer | Description |
-|---|---|---|
-| Token lines | `ncclscan` → `ncclparse`; `asm_lexer` → `assembler` | `KIND lexeme\n` per token. |
-| `.tree` | `ncclparse` → `nccltype` | Preorder traversal of the parse tree; rule nodes print `lhs rhs…`, leaves print `KIND lexeme`. |
-| `.typed` | `nccltype` → `ncclgen` | `.tree` with ` : long` / ` : long*` appended to expression nodes. |
-| ARM64 assembly | `ncclgen` → `asm` | Text; instruction subset in `ARM64.md`; directives `.8byte`, `.import`, `.export`. |
-| ARMCOM | `asm --armcom` → `link`; `link` → `link`/loader | Object container; see `ARMCOM.md`. |
-| Raw binary | `asm`, `link --strip` → `emu` | Little-endian machine code, entry at byte 0. |
+| Format | Produced by | Read by | Description |
+|---|---|---|---|
+| Token lines | 1 scan (`--emit=tokens`); `nccl asm --tokens` | - | `KIND lexeme\n` per token. |
+| `.tree` | 2 parse (`--emit=tree`) | - | Preorder traversal of the parse tree; rule nodes print `lhs rhs…`, leaves print `KIND lexeme`. |
+| `.typed` | 3 typecheck (`--emit=typed`) | - | `.tree` with ` : long` / ` : long*` appended to expression nodes. |
+| ARM64 assembly | 4 codegen (`--emit=asm`) | `nccl asm` | Text; instruction subset in `ARM64.md`; directives `.8byte`, `.import`, `.export`. |
+| ARMCOM | 5 assemble (`--emit=armcom`, `nccl asm --armcom`); `nccl link` | `nccl link`, `nccl disasm --armcom`, the loader | Object container; see `ARMCOM.md`. |
+| Raw binary | 6 link (`nccl compile`, `nccl link --strip`); `nccl asm` | `nccl emu`, `nccl disasm` | Little-endian machine code, entry at byte 0. |
+
+Inside `pipeline::compile()` the stages hand each other in-memory values, not
+text; the text formats are how each stage's output is shown and tested.
 
 ## Error handling contract
 
-Every tool exits 0 with the documented output on success, or prints a line
-beginning with `ERROR` to stderr, prints nothing to stdout, and exits 1
-(`tools/cli.h` buffers stdout so a failure part-way through leaves it empty).
-One tool has an exact message format, matching the reference parser: `ncclparse`
-prints `ERROR at k`. Everything else prints `ERROR: <stage>: <detail>`; the
-emulator additionally prints the register dump so a crash can be diagnosed.
+Every command exits 0 with the documented output on success, or prints a line
+`ERROR: <stage>: <detail>` to stderr, prints nothing to stdout, and exits 1
+(output is buffered so a failure part-way through leaves stdout empty). A
+program that crashes while running is reported the same way, and the emulator
+also prints the register dump so the crash can be diagnosed. Bad usage prints
+the usage summary and exits 2.
 
 ## Testing philosophy
 

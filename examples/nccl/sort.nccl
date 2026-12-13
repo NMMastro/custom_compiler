@@ -1,7 +1,7 @@
 // Insertion-sorts the input array in place, prints it, and returns the sum.
 // NCCL has no break statement, so the inner loop uses a `done` flag.
 //
-//   ncclc --run examples/nccl/sort.nccl -a 5 3 9 1 7
+//   bin/nccl run examples/nccl/sort.nccl -a 5 3 9 1 7
 long printArray(long* a, long n) {
   long i = 0;
   while (i < n) {

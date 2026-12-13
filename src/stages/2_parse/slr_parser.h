@@ -15,9 +15,9 @@
 //   until the accepting state is reached
 //
 // Input is wrapped in BOF ... EOF to match the augmented grammar. A syntax
-// error throws CompileError with the message "ERROR at k", where k is one
-// more than the number of source tokens successfully shifted (BOF and EOF do
-// not count) - the exact wording the reference parser uses.
+// error throws CompileError with the message "syntax error at token k", where
+// k is one more than the number of source tokens successfully shifted (BOF and
+// EOF do not count) - the same position the reference parser reports.
 #pragma once
 
 #include <map>

@@ -6,11 +6,11 @@
 # one line per check and keeps a running pass/fail count; `finish` prints the
 # suite summary and exits non-zero if anything failed.
 #
-# Paths: $ROOT is the repository root, $BIN the tool directory, $GOLDEN the
+# Paths: $ROOT is the repository root, $NCCL the `nccl` command, $GOLDEN the
 # directory of reference outputs produced by the reference toolchain.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BIN="$ROOT/bin"
+NCCL="$ROOT/bin/nccl"
 GOLDEN="$ROOT/tests/golden"
 SUITE="$(basename "$(pwd)")"
 PASS=0

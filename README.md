@@ -20,7 +20,7 @@ long wain(long n, long unused) {
 ```
 
 ```
-$ bin/ncclc --run fib.nccl 20
+$ bin/nccl run fib.nccl 20
 6765
 ```
 
@@ -31,29 +31,32 @@ source.nccl ─scan─▶ tokens ─parse─▶ parse tree ─typecheck─▶ ty
                                                                                             │
   ┌─────────────────────────────────────────────────────────────────────────────────────────┘
   │
-  └─▶ asm --armcom ─▶ prog.com ──────────┐
-                     runtime/print.com ──┼─▶ link --strip ─▶ prog.bin ─▶ emu [-a arr] ─▶ stdout, x0
-                     runtime/alloc.com ──┘
+  └─assemble─▶ prog.com ────────┐
+              runtime/print.com ┼─link─▶ prog.bin ─run─▶ stdout, x0
+              runtime/alloc.com ┘
 ```
 
-| Stage | Tool | Technique |
-|---|---|---|
-| Scanner | `ncclscan` | DFA + Simplified Maximal Munch |
-| Parser | `ncclparse` | Table-driven SLR(1), builds a parse tree |
-| Type checker | `nccltype` | Per-procedure symbol tables, procedure signatures, the full type system |
-| Code generator | `ncclgen` | Stack-machine codegen with a frame pointer; annotated output |
-| Driver | `ncclc` | Runs all stages in memory; `--emit-*` any intermediate; `--link`, `--run` |
-| Assembler | `asm` | Two-pass; labels; `.8byte`; ARMCOM object output with relocations, imports, exports |
-| Linker | `link` | Merges ARMCOM files: relocation, symbol resolution, duplicate/undefined detection |
-| Emulator | `emu` | ARM64-subset CPU with memory-mapped I/O; register dumps and instruction traces |
-| Disassembler | `disasm` | Decodes machine code or ARMCOM files |
-| Loader | `examples/loader` | Relocating loader written in ARM64 assembly |
+Each stage has its own folder under `src/stages/`, numbered in pipeline order,
+and `pipeline::compile()` (`src/pipeline.cc`) chains them together.
+
+| # | Stage | Folder | Technique | See its output |
+|---|---|---|---|---|
+| 1 | Scan | `1_scan` | DFA + Simplified Maximal Munch | `nccl compile --emit=tokens` |
+| 2 | Parse | `2_parse` | Table-driven SLR(1), builds a parse tree | `nccl compile --emit=tree` |
+| 3 | Type check | `3_typecheck` | Per-procedure symbol tables, procedure signatures, the full type system | `nccl compile --emit=typed` |
+| 4 | Code generation | `4_codegen` | Stack-machine codegen with a frame pointer; annotated output | `nccl compile --emit=asm` |
+| 5 | Assemble | `5_assemble` | Two-pass; labels; `.8byte`; ARMCOM object output with relocations, imports, exports | `nccl compile --emit=armcom`, `nccl asm` |
+| 6 | Link | `6_link` | Merges ARMCOM files: relocation, symbol resolution, duplicate/undefined detection | `nccl compile`, `nccl link` |
+| 7 | Run | `7_run` | ARM64-subset CPU emulator with memory-mapped I/O; register dumps and instruction traces | `nccl run`, `nccl emu` |
+
+Also included: `nccl disasm` (machine code or ARMCOM files back to assembly)
+and a relocating loader written in ARM64 assembly (`examples/loader`).
 
 ## Quick start
 
 ```sh
-make                      # builds every tool into bin/   (needs a C++20 compiler)
-make test                 # runs 250+ checks across seven suites
+make                      # builds bin/nccl   (needs a C++20 compiler)
+make test                 # runs ~250 checks across seven suites
 make examples             # compiles and runs the programs in examples/
 
 # Compile and run a program
@@ -63,24 +66,25 @@ long wain(long a, long b) {
   return 0;
 }
 EOF
-bin/ncclc --run hello.nccl 6 7        # prints 42, then the register dump on stderr
+bin/nccl run hello.nccl 6 7                 # prints 42, then the register dump on stderr
+bin/nccl compile hello.nccl -o hello.bin    # just compile: linked machine code
 
-# Look at any intermediate
-bin/ncclc --emit-tokens hello.nccl    # KIND lexeme lines
-bin/ncclc --emit-typed hello.nccl     # the parse tree, with types
-bin/ncclc hello.nccl                  # the generated assembly (annotated)
+# Look at what any stage produced
+bin/nccl compile --emit=tokens hello.nccl   # KIND lexeme lines
+bin/nccl compile --emit=typed hello.nccl    # the parse tree, with types
+bin/nccl compile --emit=asm hello.nccl      # the generated assembly (annotated)
 
-# Or run the stages as separate tools, Unix style
-bin/ncclscan hello.nccl | bin/ncclparse | bin/nccltype | bin/ncclgen > hello.asm
-bin/asm --armcom hello.asm > hello.com
-bin/link --strip hello.com runtime/print.com runtime/alloc.com > hello.bin
-bin/emu hello.bin 6 7
+# Or drive the back-end stages yourself
+bin/nccl compile --emit=asm hello.nccl > hello.asm
+bin/nccl asm --armcom hello.asm > hello.com
+bin/nccl link --strip hello.com runtime/print.com runtime/alloc.com > hello.bin
+bin/nccl emu hello.bin 6 7
 ```
 
 A sample session:
 
 ```
-$ bin/ncclc --run examples/nccl/sieve.nccl 20
+$ bin/nccl run examples/nccl/sieve.nccl 20
 2
 3
 5
@@ -123,7 +127,7 @@ Each stage is tested in isolation against reference outputs checked in under
   reproduces the reference register dumps.
 * **Front end** → reference parse trees and typed trees; a negative test for
   every semantic rule in the language.
-* **Compiler** → a differential test: programs compiled by `ncclc` must behave
+* **Compiler** → a differential test: programs compiled by `nccl` must behave
   identically to the reference compiler's binaries on the same inputs, running
   on the now-trusted emulator. Plus 36 end-to-end programs covering recursion,
   pointer arithmetic, heap exhaustion, NULL crashes, and I/O.
@@ -131,13 +135,13 @@ Each stage is tested in isolation against reference outputs checked in under
 ```
 $ make test
 == asm      37 passed, 0 failed
-== e2e      60 passed, 0 failed
+== e2e      58 passed, 0 failed
 == emu      60 passed, 0 failed
 == link     19 passed, 0 failed
-== parse    14 passed, 0 failed
+== parse    13 passed, 0 failed
 == scan      8 passed, 0 failed
 == type     53 passed, 0 failed
-TOTAL: 251 passed, 0 failed
+TOTAL: 248 passed, 0 failed
 ```
 
 ## Repository map
@@ -148,7 +152,7 @@ src/stages/    one folder per compiler stage, in order:
 src/shared/    code several stages use: tokens, DFA, parse tree, ARM64 instruction
                table, object files, errors
 src/pipeline   compile(): runs the stages in order and keeps every stage's output
-src/tools/     one main() per command-line tool
+src/main.cc    the `nccl` command-line program
 runtime/       print.com and alloc.com (prebuilt runtime libraries)
 examples/      NCCL programs, hand-written assembly, the relocating loader
 tests/         one suite per stage; golden/ holds reference outputs

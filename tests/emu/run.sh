@@ -7,7 +7,7 @@ cd "$(dirname "$0")" && source ../lib.sh
 
 # reg NAME - the value of a register from the dump on stderr, e.g. "x5".
 reg() { grep -E "(^|\s)$1:" "$TMP/dump" | sed -E "s/.*$1:[[:space:]]+(0x[0-9a-f]+).*/\1/"; }
-run() { "$BIN/emu" "$@" > "$TMP/out" 2> "$TMP/dump"; }
+run() { "$NCCL" emu "$@" > "$TMP/out" 2> "$TMP/dump"; }
 
 # --- machine-code programs, with register dumps from the reference transcripts ---
 run "$GOLDEN/asm/br30.arm";                 check_eq "br30: returns to loader"   "0xfffffe4" "$(reg pc)"
@@ -59,15 +59,15 @@ run "$GOLDEN/emu/radix.bin" 15 1;    check_eq "radix(15, 1) -> 2, no output"  "0
 run "$GOLDEN/emu/radix.bin" -37 37;  check_eq "radix(-37, 37) -> 1"           "0x1" "$(reg x0)"
 
 # --- crashes ----------------------------------------------------------------------
-"$BIN/asm" crash_null.asm > "$TMP/crash_null.bin"
-check_error "crash: NULL (-65536) dereference" "$BIN/emu" --quiet "$TMP/crash_null.bin"
-"$BIN/asm" crash_unaligned.asm > "$TMP/crash_unaligned.bin"
-check_error "crash: unaligned load" "$BIN/emu" --quiet "$TMP/crash_unaligned.bin"
-"$BIN/asm" crash_bad_instr.asm > "$TMP/crash_bad_instr.bin"
-check_error "crash: executing data" "$BIN/emu" --quiet "$TMP/crash_bad_instr.bin"
+"$NCCL" asm crash_null.asm > "$TMP/crash_null.bin"
+check_error "crash: NULL (-65536) dereference" "$NCCL" emu --quiet "$TMP/crash_null.bin"
+"$NCCL" asm crash_unaligned.asm > "$TMP/crash_unaligned.bin"
+check_error "crash: unaligned load" "$NCCL" emu --quiet "$TMP/crash_unaligned.bin"
+"$NCCL" asm crash_bad_instr.asm > "$TMP/crash_bad_instr.bin"
+check_error "crash: executing data" "$NCCL" emu --quiet "$TMP/crash_bad_instr.bin"
 
 # --- round trip: our assembler's output runs like the golden binaries ------------
-"$BIN/asm" "$GOLDEN/asm/print.asm" > "$TMP/print2.bin"
+"$NCCL" asm "$GOLDEN/asm/print.asm" > "$TMP/print2.bin"
 run "$TMP/print2.bin" -241;  check_eq "round trip: asm(print.asm) prints -241" "-241" "$(cat "$TMP/out")"
 
 finish

@@ -79,7 +79,7 @@ std::unique_ptr<Node> parse(const std::vector<Token>& tokens, const ParseTables&
     int shifted = 0;                            // source tokens consumed, for error positions
 
     auto syntaxError = [&]() {
-        throw CompileError("parser", "ERROR at " + std::to_string(shifted + 1));
+        throw CompileError("parser", "syntax error at token " + std::to_string(shifted + 1));
     };
 
     while (true) {

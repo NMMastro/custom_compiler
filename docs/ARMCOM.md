@@ -43,7 +43,7 @@ happens only in `shared/armcom.cc`.
 
 ## Assembling to ARMCOM
 
-`bin/asm --armcom` emits:
+`nccl asm --armcom` (and stage 5 of `nccl compile`) emits:
 
 * a REL record for every `.8byte label` whose label is defined in the file;
 * an ESR record for every `.8byte name` where `name` was declared with
@@ -55,7 +55,7 @@ relocation.
 
 ## Linking
 
-`bin/link a.com b.com …` (in `stages/6_link/linker.cc`) places each file's code
+`nccl link a.com b.com …` (in `stages/6_link/linker.cc`) places each file's code
 after the previous one and, with `offset_i` the position of file *i*:
 
 1. **Relocate.** For each REL in file *i*, add `offset_i` to the word it

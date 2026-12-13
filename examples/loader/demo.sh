@@ -8,11 +8,11 @@
 cd "$(dirname "$0")/../.." || exit 1
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
-bin/asm examples/loader/load.asm > "$tmp/load.bin"           # the loader itself
-bin/asm --armcom examples/loader/relocate_me.asm > "$tmp/prog.com"   # the program to load
-printf '.8byte 0x10000\n' | bin/asm > "$tmp/alpha.bin"        # α = 0x10000
+bin/nccl asm examples/loader/load.asm > "$tmp/load.bin"           # the loader itself
+bin/nccl asm --armcom examples/loader/relocate_me.asm > "$tmp/prog.com"   # the program to load
+printf '.8byte 0x10000\n' | bin/nccl asm > "$tmp/alpha.bin"        # α = 0x10000
 
 echo "--- relocate_me.asm (note '.8byte changeMe' at word 3: 0x18 before, 0x10004 after relocation)"
 cat examples/loader/relocate_me.asm
 echo "--- loader output"
-cat "$tmp/alpha.bin" "$tmp/prog.com" | bin/emu --quiet "$tmp/load.bin"
+cat "$tmp/alpha.bin" "$tmp/prog.com" | bin/nccl emu --quiet "$tmp/load.bin"

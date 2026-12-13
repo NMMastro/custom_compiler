@@ -1,7 +1,7 @@
 // Reads standard input until end of file and writes it back reversed,
 // using a heap buffer that doubles when full. Returns the byte count.
 //
-//   echo "hello" | ncclc --run examples/nccl/reverse.nccl
+//   echo "hello" | bin/nccl run examples/nccl/reverse.nccl
 long copy(long* from, long* to, long n) {
   long i = 0;
   while (i < n) {
